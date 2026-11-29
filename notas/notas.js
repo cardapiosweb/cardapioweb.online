@@ -958,40 +958,77 @@ const LANC_POR_PAGINA = 50
 let lancamentos = []
 let lancEditando = null // id do lançamento em edição, ou null para novo
 
+// Mês exibido na Carteira, sempre no formato "AAAA-MM-01"
+function mesIni(iso) { return iso.slice(0, 7) + "-01" }
+
+function somarMeses(iniISO, n) {
+    const [a, m] = iniISO.split("-").map(Number)
+    const d = new Date(a, m - 1 + n, 1)
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-01"
+}
+
+function rotuloMes(iniISO) {
+    return new Date(iniISO + "T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" })
+}
+
+let mesAtual = mesIni(hojeISO())
+
+function atualizarNavMes() {
+    $("mes-rotulo").textContent = rotuloMes(mesAtual)
+    $("mes-proximo").disabled = mesAtual >= mesIni(hojeISO())
+}
+
 function limparCarteira() {
     lancamentos = []
     lancEditando = null
+    mesAtual = mesIni(hojeISO())
     $("carteira-lista").innerHTML = ""
     $("btn-mais-lanc").style.display = "none"
     $("carteira-saldo").textContent = formatarReais(0)
     $("carteira-saldo").classList.remove("negativo")
-    $("carteira-entradas").textContent = formatarReais(0)
-    $("carteira-saidas").textContent = formatarReais(0)
+    ;["mes-entradas", "mes-saidas", "mes-resultado"].forEach(id => { $(id).textContent = formatarReais(0) })
     mostrarMsg($("carteira-msg"), "")
 }
 
+// Saldo geral (todos os meses)
 async function carregarSaldo() {
-    const { data, error } = await sb.from("carteira_saldo").select("*").single()
+    const { data, error } = await sb.from("carteira_saldo").select("saldo_centavos").single()
     if (error || !data) { mostrarMsg($("carteira-msg"), "Não foi possível calcular o saldo.", "erro"); return }
     const saldo = Number(data.saldo_centavos)
     $("carteira-saldo").textContent = formatarReais(saldo)
     $("carteira-saldo").classList.toggle("negativo", saldo < 0)
-    $("carteira-entradas").textContent = formatarReais(Number(data.entradas_centavos))
-    $("carteira-saidas").textContent = formatarReais(Number(data.saidas_centavos))
 }
 
+// Totais do mês escolhido
+async function carregarMes() {
+    const mes = mesAtual
+    const { data, error } = await sb.from("carteira_meses").select("*").eq("mes", mes).maybeSingle()
+    if (mes !== mesAtual) return
+    if (error) { mostrarMsg($("carteira-msg"), "Não foi possível calcular o mês.", "erro"); return }
+    const entradas = data ? Number(data.entradas_centavos) : 0
+    const saidas = data ? Number(data.saidas_centavos) : 0
+    $("mes-entradas").textContent = formatarReais(entradas)
+    $("mes-saidas").textContent = formatarReais(saidas)
+    $("mes-resultado").textContent = formatarReais(entradas - saidas)
+}
+
+// Lista só do mês escolhido
 async function carregarLancamentos(reiniciar) {
     if (reiniciar) lancamentos = []
+    const mes = mesAtual
     $("btn-mais-lanc").disabled = true
 
     const ini = lancamentos.length
     const { data, error } = await sb.from("lancamentos")
         .select("id, tipo, valor_centavos, descricao, dia")
+        .gte("dia", mes)
+        .lt("dia", somarMeses(mes, 1))
         .order("dia", { ascending: false })
         .order("created_at", { ascending: false })
         .range(ini, ini + LANC_POR_PAGINA - 1)
 
     $("btn-mais-lanc").disabled = false
+    if (mes !== mesAtual) return
     if (error) { mostrarMsg($("carteira-msg"), "Não foi possível carregar os lançamentos.", "erro"); return }
 
     const novos = data || []
@@ -1000,11 +1037,23 @@ async function carregarLancamentos(reiniciar) {
     renderLancamentos()
 }
 
-// Recarrega saldo e lista juntos: é o que mantém o total sempre atual.
+// Recarrega tudo junto: é o que mantém os totais sempre atuais.
 async function carregarCarteira(reiniciar) {
     mostrarMsg($("carteira-msg"), "")
-    await Promise.all([carregarSaldo(), carregarLancamentos(reiniciar)])
+    atualizarNavMes()
+    await Promise.all([carregarSaldo(), carregarMes(), carregarLancamentos(reiniciar)])
 }
+
+$("mes-anterior").addEventListener("click", () => {
+    mesAtual = somarMeses(mesAtual, -1)
+    carregarCarteira(true)
+})
+
+$("mes-proximo").addEventListener("click", () => {
+    if (mesAtual >= mesIni(hojeISO())) return
+    mesAtual = somarMeses(mesAtual, 1)
+    carregarCarteira(true)
+})
 
 function renderLancamentos() {
     const lista = $("carteira-lista")
@@ -1103,5 +1152,6 @@ $("form-lanc").addEventListener("submit", async (e) => {
     if (error) { mostrarMsg(msg, "Não foi possível salvar. Tente de novo.", "erro"); return }
 
     fecharModalLanc()
+    mesAtual = mesIni(dia)
     await carregarCarteira(true)
 })

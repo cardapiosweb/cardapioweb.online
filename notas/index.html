@@ -84,6 +84,10 @@
         .saldo-linha{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--suave);}
         .saldo-linha strong{color:var(--texto);}
         .carteira-botoes{display:flex;gap:8px;margin-bottom:6px;}
+        .mes-nav{display:flex;align-items:center;justify-content:space-between;margin:14px 0 10px;}
+        .mes-nav strong{font-size:15px;text-transform:capitalize;}
+        .mes-nav button{width:40px;height:40px;border:1.5px solid var(--linha);border-radius:10px;background:transparent;color:var(--texto);font-size:14px;cursor:pointer;}
+        .mes-nav button:disabled{opacity:.35;cursor:default;}
         .lanc-item{padding:12px;margin-bottom:8px;border:1px solid var(--linha);border-radius:12px;}
         .lanc-topo{display:flex;justify-content:space-between;gap:10px;align-items:baseline;}
         .lanc-topo strong{font-size:15px;word-break:break-word;}
@@ -201,11 +205,21 @@
             <p class="sub">Registre o que entra e o que sai. O saldo é calculado na hora.</p>
 
             <div class="saldo-box">
-                <p class="saldo-rotulo">Saldo</p>
-                <p class="saldo-valor" id="carteira-saldo">R$ 0,00</p>
+                <p class="saldo-rotulo">Saldo geral</p>
+                <p class="saldo-valor" id="carteira-saldo" style="margin-bottom:0;">R$ 0,00</p>
+            </div>
+
+            <div class="mes-nav">
+                <button type="button" id="mes-anterior" aria-label="Mês anterior">◀</button>
+                <strong id="mes-rotulo"></strong>
+                <button type="button" id="mes-proximo" aria-label="Próximo mês">▶</button>
+            </div>
+
+            <div class="saldo-box">
                 <div class="saldo-linha">
-                    <span>Entradas: <strong id="carteira-entradas">R$ 0,00</strong></span>
-                    <span>Saídas: <strong id="carteira-saidas">R$ 0,00</strong></span>
+                    <span>Entradas: <strong id="mes-entradas">R$ 0,00</strong></span>
+                    <span>Saídas: <strong id="mes-saidas">R$ 0,00</strong></span>
+                    <span>Resultado do mês: <strong id="mes-resultado">R$ 0,00</strong></span>
                 </div>
             </div>
 
