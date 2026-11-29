@@ -76,6 +76,20 @@
         .dia-corpo button{margin:6px 6px 0 0;padding:6px 12px;border:1.5px solid var(--linha);border-radius:8px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;}
         .nota-texto{margin:0;font-size:15px;white-space:pre-wrap;word-break:break-word;}
         #form-nota textarea{width:100%;box-sizing:border-box;margin-bottom:12px;padding:12px;border:1.5px solid var(--linha);border-radius:10px;background:var(--card);color:var(--texto);font:inherit;resize:vertical;}
+                .saldo-box{margin:14px 0;padding:16px;border:1px solid var(--linha);border-radius:12px;}
+        .saldo-rotulo{margin:0;color:var(--suave);font-size:13px;}
+        .saldo-valor{margin:2px 0 10px;font-size:30px;font-weight:700;}
+        .saldo-valor.negativo,.lanc-valor.saida{color:#b3261e;}
+        .lanc-valor.entrada{color:var(--acento);}
+        .saldo-linha{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--suave);}
+        .saldo-linha strong{color:var(--texto);}
+        .carteira-botoes{display:flex;gap:8px;margin-bottom:6px;}
+        .lanc-item{padding:12px;margin-bottom:8px;border:1px solid var(--linha);border-radius:12px;}
+        .lanc-topo{display:flex;justify-content:space-between;gap:10px;align-items:baseline;}
+        .lanc-topo strong{font-size:15px;word-break:break-word;}
+        .lanc-valor{font-weight:700;white-space:nowrap;}
+        .lanc-item .meta{margin:2px 0 0;color:var(--suave);font-size:13px;}
+        .lanc-item button{margin:6px 6px 0 0;padding:6px 12px;border:1.5px solid var(--linha);border-radius:8px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;}
     </style>
 </head>
 <body>
@@ -136,6 +150,7 @@
             <button type="button" class="ativa" id="aba-lugares">Lugares</button>
             <button type="button" id="aba-metas">Metas</button>
             <button type="button" id="aba-dias">Dia a dia</button>
+            <button type="button" id="aba-carteira">Carteira</button>
         </div>
 
         <div class="card" id="painel-lugares">
@@ -180,7 +195,58 @@
             <div id="dias-lista"></div>
             <button type="button" class="btn btn-sec btn-auto" id="btn-mais-dias" style="display:none;margin-top:14px;">Carregar mais</button>
         </div>
+
+        <div class="card" id="painel-carteira" style="display:none;">
+            <h1>Carteira</h1>
+            <p class="sub">Registre o que entra e o que sai. O saldo é calculado na hora.</p>
+
+            <div class="saldo-box">
+                <p class="saldo-rotulo">Saldo</p>
+                <p class="saldo-valor" id="carteira-saldo">R$ 0,00</p>
+                <div class="saldo-linha">
+                    <span>Entradas: <strong id="carteira-entradas">R$ 0,00</strong></span>
+                    <span>Saídas: <strong id="carteira-saidas">R$ 0,00</strong></span>
+                </div>
+            </div>
+
+            <div class="carteira-botoes">
+                <button type="button" class="btn btn-auto" id="btn-entrada">+ Entrada</button>
+                <button type="button" class="btn btn-sec btn-auto" id="btn-saida">− Saída</button>
+            </div>
+            <p class="msg" id="carteira-msg" role="status"></p>
+            <div id="carteira-lista"></div>
+            <button type="button" class="btn btn-sec btn-auto" id="btn-mais-lanc" style="display:none;margin-top:14px;">Carregar mais</button>
+        </div>
     </section>
+
+    <!-- Modal: lançamento -->
+    <div class="modal" id="modal-lanc" style="display:none;">
+        <div class="modal-box">
+            <h2 id="lanc-modal-titulo">Novo lançamento</h2>
+            <form id="form-lanc" novalidate>
+                <label for="lanc-tipo">Tipo</label>
+                <select id="lanc-tipo">
+                    <option value="entrada">Entrada</option>
+                    <option value="saida">Saída</option>
+                </select>
+
+                <label for="lanc-valor">Valor (R$)</label>
+                <input type="text" id="lanc-valor" inputmode="decimal" placeholder="Ex: 49,90" />
+
+                <label for="lanc-desc">Descrição</label>
+                <input type="text" id="lanc-desc" maxlength="80" placeholder="Ex: Mercado" />
+
+                <label for="lanc-dia">Dia</label>
+                <input type="date" id="lanc-dia" />
+
+                <p class="msg" id="lanc-form-msg" role="status"></p>
+                <div class="modal-acoes">
+                    <button type="button" class="btn btn-sec" id="lanc-cancelar" style="margin-bottom:0;">Cancelar</button>
+                    <button type="submit" class="btn" id="lanc-salvar">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- Modal: nota -->
     <div class="modal" id="modal-nota" style="display:none;">
@@ -189,6 +255,9 @@
             <form id="form-nota" novalidate>
                 <label for="nota-dia">Dia</label>
                 <input type="date" id="nota-dia" />
+
+                <label for="nota-hora">Horário</label>
+                <input type="time" id="nota-hora" />
 
                 <label for="nota-texto">Nota</label>
                 <textarea id="nota-texto" rows="5" maxlength="2000" placeholder="O que aconteceu?"></textarea>

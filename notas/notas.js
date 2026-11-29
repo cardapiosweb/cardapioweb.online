@@ -124,6 +124,7 @@ $("btn-sair").addEventListener("click", async () => {
     renderLugares()
     limparMetas()
     limparDias()
+    limparCarteira()
 })
 
 // ---------- App ----------
@@ -499,21 +500,25 @@ function limparMetas() {
     mostrarAbaApp("lugares")
 }
 
-// ---------- Abas Lugares / Metas ----------
+// ---------- Abas Lugares / Metas / Dia a dia / Carteira ----------
 function mostrarAbaApp(aba) {
     $("aba-lugares").classList.toggle("ativa", aba === "lugares")
     $("aba-metas").classList.toggle("ativa", aba === "metas")
     $("aba-dias").classList.toggle("ativa", aba === "dias")
+    $("aba-carteira").classList.toggle("ativa", aba === "carteira")
     $("painel-lugares").style.display = aba === "lugares" ? "" : "none"
     $("painel-metas").style.display = aba === "metas" ? "" : "none"
     $("painel-dias").style.display = aba === "dias" ? "" : "none"
+    $("painel-carteira").style.display = aba === "carteira" ? "" : "none"
     if (aba === "metas" && !metaAberta) carregarMetas()
     if (aba === "dias") carregarDias(true)
+    if (aba === "carteira") carregarCarteira(true)
 }
 
 $("aba-lugares").addEventListener("click", () => mostrarAbaApp("lugares"))
 $("aba-metas").addEventListener("click", () => mostrarAbaApp("metas"))
 $("aba-dias").addEventListener("click", () => mostrarAbaApp("dias"))
+$("aba-carteira").addEventListener("click", () => mostrarAbaApp("carteira"))
 
 // ---------- Lista ----------
 async function carregarMetas() {
@@ -764,6 +769,7 @@ async function carregarDias(reiniciar) {
     const { data, error } = await sb.from("linha_do_tempo").select("*")
         .order("dia", { ascending: false })
         .order("tipo")
+        .order("hora")
         .order("criado_em")
         .order("item_id")
         .range(ini, ini + ITENS_POR_PAGINA - 1)
@@ -803,6 +809,11 @@ function criarItemDia(it) {
     corpo.className = "dia-corpo"
 
     if (it.tipo === "nota") {
+        if (it.hora) {
+            const h = document.createElement("strong")
+            h.textContent = it.hora.slice(0, 5)
+            corpo.appendChild(h)
+        }
         const texto = document.createElement("p")
         texto.className = "nota-texto"
         texto.textContent = it.detalhe
@@ -880,12 +891,18 @@ $("btn-mais-dias").addEventListener("click", () => carregarDias(false))
 // ============================================================
 let notaEditando = null // id da nota em edição, ou null para nota nova
 
+function horaAgora() {
+    const d = new Date()
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0")
+}
+
 function abrirModalNota(it) {
     notaEditando = it ? it.item_id : null
     $("form-nota").reset()
     mostrarMsg($("nota-form-msg"), "")
     $("nota-modal-titulo").textContent = it ? "Editar nota" : "Nova nota"
     $("nota-dia").value = it ? it.dia : hojeISO()
+    $("nota-hora").value = it ? (it.hora ? it.hora.slice(0, 5) : "") : horaAgora()
     $("nota-texto").value = it ? it.detalhe : ""
     $("modal-nota").style.display = "flex"
     $("nota-texto").focus()
@@ -916,18 +933,175 @@ $("form-nota").addEventListener("submit", async (e) => {
 
     const dia = $("nota-dia").value
     const texto = $("nota-texto").value.trim()
+    const hora = $("nota-hora").value || null
 
     if (!dia) { mostrarMsg(msg, "Escolha o dia da nota.", "erro"); return }
     if (!texto) { mostrarMsg(msg, "Escreva algo na nota.", "erro"); return }
 
     botao.disabled = true
     const { error } = notaEditando
-        ? await sb.from("notas").update({ dia, texto }).eq("id", notaEditando)
-        : await sb.from("notas").insert({ dia, texto })
+        ? await sb.from("notas").update({ dia, texto, hora }).eq("id", notaEditando)
+        : await sb.from("notas").insert({ dia, texto, hora })
     botao.disabled = false
 
     if (error) { mostrarMsg(msg, "Não foi possível salvar a nota. Tente de novo.", "erro"); return }
 
     fecharModalNota()
     await carregarDias(true)
+})
+
+
+// ============================================================
+// CARTEIRA
+// ============================================================
+const LANC_POR_PAGINA = 50
+let lancamentos = []
+let lancEditando = null // id do lançamento em edição, ou null para novo
+
+function limparCarteira() {
+    lancamentos = []
+    lancEditando = null
+    $("carteira-lista").innerHTML = ""
+    $("btn-mais-lanc").style.display = "none"
+    $("carteira-saldo").textContent = formatarReais(0)
+    $("carteira-saldo").classList.remove("negativo")
+    $("carteira-entradas").textContent = formatarReais(0)
+    $("carteira-saidas").textContent = formatarReais(0)
+    mostrarMsg($("carteira-msg"), "")
+}
+
+async function carregarSaldo() {
+    const { data, error } = await sb.from("carteira_saldo").select("*").single()
+    if (error || !data) { mostrarMsg($("carteira-msg"), "Não foi possível calcular o saldo.", "erro"); return }
+    const saldo = Number(data.saldo_centavos)
+    $("carteira-saldo").textContent = formatarReais(saldo)
+    $("carteira-saldo").classList.toggle("negativo", saldo < 0)
+    $("carteira-entradas").textContent = formatarReais(Number(data.entradas_centavos))
+    $("carteira-saidas").textContent = formatarReais(Number(data.saidas_centavos))
+}
+
+async function carregarLancamentos(reiniciar) {
+    if (reiniciar) lancamentos = []
+    $("btn-mais-lanc").disabled = true
+
+    const ini = lancamentos.length
+    const { data, error } = await sb.from("lancamentos")
+        .select("id, tipo, valor_centavos, descricao, dia")
+        .order("dia", { ascending: false })
+        .order("created_at", { ascending: false })
+        .range(ini, ini + LANC_POR_PAGINA - 1)
+
+    $("btn-mais-lanc").disabled = false
+    if (error) { mostrarMsg($("carteira-msg"), "Não foi possível carregar os lançamentos.", "erro"); return }
+
+    const novos = data || []
+    lancamentos = lancamentos.concat(novos)
+    $("btn-mais-lanc").style.display = novos.length === LANC_POR_PAGINA ? "" : "none"
+    renderLancamentos()
+}
+
+// Recarrega saldo e lista juntos: é o que mantém o total sempre atual.
+async function carregarCarteira(reiniciar) {
+    mostrarMsg($("carteira-msg"), "")
+    await Promise.all([carregarSaldo(), carregarLancamentos(reiniciar)])
+}
+
+function renderLancamentos() {
+    const lista = $("carteira-lista")
+    lista.innerHTML = ""
+
+    if (!lancamentos.length) {
+        const p = document.createElement("p")
+        p.className = "sub"
+        p.textContent = "Nenhum lançamento ainda. Toque em “+ Entrada” ou “− Saída”."
+        lista.appendChild(p)
+        return
+    }
+
+    lancamentos.forEach(l => {
+        const item = document.createElement("div")
+        item.className = "lanc-item"
+
+        const topo = document.createElement("div")
+        topo.className = "lanc-topo"
+
+        const desc = document.createElement("strong")
+        desc.textContent = l.descricao
+        topo.appendChild(desc)
+
+        const valor = document.createElement("span")
+        valor.className = "lanc-valor " + l.tipo
+        valor.textContent = (l.tipo === "entrada" ? "+ " : "− ") + formatarReais(Number(l.valor_centavos))
+        topo.appendChild(valor)
+        item.appendChild(topo)
+
+        const data = document.createElement("p")
+        data.className = "meta"
+        data.textContent = (l.tipo === "entrada" ? "Entrada" : "Saída") + " · " + formatarData(l.dia)
+        item.appendChild(data)
+
+        item.appendChild(criarBotao("Editar", () => abrirModalLanc(l.tipo, l)))
+        item.appendChild(criarBotao("Apagar", () => apagarLancamento(l)))
+        lista.appendChild(item)
+    })
+}
+
+function abrirModalLanc(tipo, l) {
+    lancEditando = l ? l.id : null
+    $("form-lanc").reset()
+    mostrarMsg($("lanc-form-msg"), "")
+    $("lanc-modal-titulo").textContent = l ? "Editar lançamento" : (tipo === "entrada" ? "Nova entrada" : "Nova saída")
+    $("lanc-tipo").value = tipo
+    $("lanc-valor").value = l ? (Number(l.valor_centavos) / 100).toFixed(2).replace(".", ",") : ""
+    $("lanc-desc").value = l ? l.descricao : ""
+    $("lanc-dia").value = l ? l.dia : hojeISO()
+    $("modal-lanc").style.display = "flex"
+    $("lanc-valor").focus()
+}
+
+function fecharModalLanc() {
+    $("modal-lanc").style.display = "none"
+    lancEditando = null
+}
+
+async function apagarLancamento(l) {
+    if (!confirm("Apagar “" + l.descricao + "”? Essa ação não pode ser desfeita.")) return
+    const { error } = await sb.from("lancamentos").delete().eq("id", l.id)
+    if (error) { mostrarMsg($("carteira-msg"), "Não foi possível apagar o lançamento.", "erro"); return }
+    await carregarCarteira(true)
+}
+
+$("btn-entrada").addEventListener("click", () => abrirModalLanc("entrada", null))
+$("btn-saida").addEventListener("click", () => abrirModalLanc("saida", null))
+$("btn-mais-lanc").addEventListener("click", () => carregarLancamentos(false))
+$("lanc-cancelar").addEventListener("click", fecharModalLanc)
+$("modal-lanc").addEventListener("click", (e) => {
+    if (e.target === $("modal-lanc")) fecharModalLanc()
+})
+
+$("form-lanc").addEventListener("submit", async (e) => {
+    e.preventDefault()
+    const msg = $("lanc-form-msg")
+    const botao = $("lanc-salvar")
+
+    const tipo = $("lanc-tipo").value
+    const valor = lerReaisEmCentavos($("lanc-valor").value)
+    const descricao = $("lanc-desc").value.trim() || (tipo === "entrada" ? "Entrada" : "Saída")
+    const dia = $("lanc-dia").value
+
+    if (!valor || valor <= 0) { mostrarMsg(msg, "Informe o valor, por exemplo 49,90.", "erro"); return }
+    if (valor > 1000000000) { mostrarMsg(msg, "O valor é grande demais.", "erro"); return }
+    if (!dia) { mostrarMsg(msg, "Escolha o dia.", "erro"); return }
+
+    botao.disabled = true
+    const campos = { tipo, valor_centavos: valor, descricao, dia }
+    const { error } = lancEditando
+        ? await sb.from("lancamentos").update(campos).eq("id", lancEditando)
+        : await sb.from("lancamentos").insert(campos)
+    botao.disabled = false
+
+    if (error) { mostrarMsg(msg, "Não foi possível salvar. Tente de novo.", "erro"); return }
+
+    fecharModalLanc()
+    await carregarCarteira(true)
 })
