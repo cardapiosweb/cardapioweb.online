@@ -123,6 +123,7 @@ $("btn-sair").addEventListener("click", async () => {
     lugares = []
     renderLugares()
     limparMetas()
+    limparDias()
 })
 
 // ---------- App ----------
@@ -502,13 +503,17 @@ function limparMetas() {
 function mostrarAbaApp(aba) {
     $("aba-lugares").classList.toggle("ativa", aba === "lugares")
     $("aba-metas").classList.toggle("ativa", aba === "metas")
+    $("aba-dias").classList.toggle("ativa", aba === "dias")
     $("painel-lugares").style.display = aba === "lugares" ? "" : "none"
     $("painel-metas").style.display = aba === "metas" ? "" : "none"
+    $("painel-dias").style.display = aba === "dias" ? "" : "none"
     if (aba === "metas" && !metaAberta) carregarMetas()
+    if (aba === "dias") carregarDias(true)
 }
 
 $("aba-lugares").addEventListener("click", () => mostrarAbaApp("lugares"))
 $("aba-metas").addEventListener("click", () => mostrarAbaApp("metas"))
+$("aba-dias").addEventListener("click", () => mostrarAbaApp("dias"))
 
 // ---------- Lista ----------
 async function carregarMetas() {
@@ -735,3 +740,126 @@ $("form-meta").addEventListener("submit", async (e) => {
     await carregarMetas()
     await abrirMeta(data)
 })
+
+
+// ============================================================
+// DIA A DIA (linha do tempo)
+// ============================================================
+const ITENS_POR_PAGINA = 60
+let itensDias = []
+
+function limparDias() {
+    itensDias = []
+    $("dias-lista").innerHTML = ""
+    $("btn-mais-dias").style.display = "none"
+    mostrarMsg($("dias-msg"), "")
+}
+
+async function carregarDias(reiniciar) {
+    if (reiniciar) itensDias = []
+    mostrarMsg($("dias-msg"), "")
+    $("btn-mais-dias").disabled = true
+
+    const ini = itensDias.length
+    const { data, error } = await sb.from("linha_do_tempo").select("*")
+        .order("dia", { ascending: false })
+        .order("tipo")
+        .order("item_id")
+        .range(ini, ini + ITENS_POR_PAGINA - 1)
+
+    $("btn-mais-dias").disabled = false
+    if (error) { mostrarMsg($("dias-msg"), "Não foi possível carregar o dia a dia.", "erro"); return }
+
+    const novos = data || []
+    itensDias = itensDias.concat(novos)
+    $("btn-mais-dias").style.display = novos.length === ITENS_POR_PAGINA ? "" : "none"
+    renderDias()
+}
+
+function rotuloDia(iso) {
+    const d = new Date(iso + "T12:00:00")
+    let txt = d.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })
+    txt = txt.charAt(0).toUpperCase() + txt.slice(1)
+    return iso === hojeISO() ? "Hoje · " + txt : txt
+}
+
+async function abrirMetaDaLinha(id) {
+    mostrarAbaApp("metas")
+    await carregarMetas()
+    await abrirMeta(id)
+}
+
+function criarItemDia(it) {
+    const linha = document.createElement("div")
+    linha.className = "dia-item"
+
+    const ico = document.createElement("span")
+    ico.className = "dia-ico"
+    ico.textContent = it.tipo === "lugar" ? "📍" : "📦"
+    linha.appendChild(ico)
+
+    const corpo = document.createElement("div")
+    corpo.className = "dia-corpo"
+
+    const titulo = document.createElement("strong")
+    titulo.textContent = it.titulo
+    corpo.appendChild(titulo)
+
+    if (it.tipo === "lugar") {
+        if (it.detalhe) {
+            const p = document.createElement("p")
+            p.className = "meta"
+            p.textContent = it.detalhe
+            corpo.appendChild(p)
+        }
+        if (it.link && /^https?:\/\//i.test(it.link)) {
+            const a = document.createElement("a")
+            a.href = it.link
+            a.target = "_blank"
+            a.rel = "noopener noreferrer"
+            a.textContent = "Abrir no mapa"
+            corpo.appendChild(a)
+        }
+    } else {
+        const n = Number(it.qtd)
+        const p = document.createElement("p")
+        p.className = "meta"
+        p.textContent = n + (n === 1 ? " caixinha marcada: " : " caixinhas marcadas: ")
+            + formatarReais(Number(it.valor_centavos))
+        corpo.appendChild(p)
+        corpo.appendChild(criarBotao("Abrir meta", () => abrirMetaDaLinha(it.meta_id)))
+    }
+
+    linha.appendChild(corpo)
+    return linha
+}
+
+function renderDias() {
+    const lista = $("dias-lista")
+    lista.innerHTML = ""
+
+    if (!itensDias.length) {
+        const p = document.createElement("p")
+        p.className = "sub"
+        p.textContent = "Nada por aqui ainda. Registre um lugar visitado ou marque uma caixinha."
+        lista.appendChild(p)
+        return
+    }
+
+    let grupo = null
+    let diaAtual = null
+    itensDias.forEach(it => {
+        if (it.dia !== diaAtual) {
+            diaAtual = it.dia
+            grupo = document.createElement("div")
+            grupo.className = "dia-grupo"
+            const h = document.createElement("h3")
+            h.textContent = rotuloDia(it.dia)
+            grupo.appendChild(h)
+            lista.appendChild(grupo)
+        }
+        grupo.appendChild(criarItemDia(it))
+    })
+}
+
+$("btn-mais-dias").addEventListener("click", () => carregarDias(false))
