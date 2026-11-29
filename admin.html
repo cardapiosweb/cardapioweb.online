@@ -760,10 +760,6 @@ Disponível apenas no plano Premium. <button type="button" id="btn-el-dominio-ir
 <label><input type="checkbox" id="el-modulo-locacao" /> Locações (aba no admin)</label>
 </div>
 <p class="domino-preview" style="margin:4px 0 0;">Ex: aluguel de equipamento, bike, roupa de festa.</p>
-<div class="grupo-checks" style="margin-top:12px;">
-<label><input type="checkbox" id="el-modulo-cadastros" /> Cadastros personalizados (aba no admin)</label>
-</div>
-<p class="domino-preview" style="margin:4px 0 0;">Ex: estoque, endereços de entrega — a estrutura é definida pela plataforma.</p>
 </details>
 <div class="grupo-checks" id="el-agendamento-self-wrap" style="display:none;">
 <label><input type="checkbox" id="el-modulo-agendamento-self" /> Cliente agenda sozinho (self-service)</label>
@@ -1189,7 +1185,6 @@ document.getElementById("el-nicho").value = nichoAtual
 document.getElementById("el-modulo-agendamento").checked = !!modulosAtuais.agendamento
 document.getElementById("el-modulo-agendamento-self").checked = !!modulosAtuais.agendamento_self_service
 document.getElementById("el-modulo-locacao").checked = !!modulosAtuais.locacao
-document.getElementById("el-modulo-cadastros").checked = !!modulosAtuais.cadastros
 // Sem checkbox de locacao_self_service (pendente, ver nl-modal) — se
 // alguma loja antiga tiver essa flag true no banco (não deveria, mas
 // por segurança), o salvar abaixo força false de qualquer forma.

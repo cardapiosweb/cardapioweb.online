@@ -757,20 +757,6 @@
             <div id="lista-locacoes"></div>
         </section>
 
-        <!-- ===== ABA CADASTROS ===== -->
-        <section class="painel-secao" id="secao-cadastros">
-            <div id="msg-cadastros"></div>
-            <div class="campo" id="cad-seletor-wrap" style="display:none;">
-                <label>Cadastro</label>
-                <select id="cad-entidade"></select>
-            </div>
-            <div class="barra-acoes" id="cad-barra" style="display:none;">
-                <input type="text" id="cad-busca" placeholder="Buscar..." style="padding:8px 12px;border:1.5px solid var(--linha);border-radius:8px;font-size:13px;flex:1;min-width:140px;" />
-                <button class="btn-novo" id="btn-novo-registro"><i class="fa fa-plus"></i> Novo registro</button>
-            </div>
-            <div id="lista-registros"></div>
-        </section>
-
         <!-- ===== ABA PRODUTOS ===== -->
         <section class="painel-secao" id="secao-produtos">
             <!-- ===== Categorias do cardápio (ordem usada no site e no admin) ===== -->
@@ -1114,20 +1100,6 @@
         <div class="modal-acoes">
             <button class="btn-secundario" id="btn-cancelar-locacao">Cancelar</button>
             <button class="btn-primario" id="btn-salvar-locacao" style="width:auto;padding:10px 20px;">Salvar</button>
-        </div>
-    </div>
-</div>
-
-<!-- ==================== MODAL: NOVO/EDITAR REGISTRO (Cadastros) ==================== -->
-<div id="modal-registro" style="display:none;position:fixed;inset:0;background:rgba(36,27,22,.6);z-index:209;align-items:center;justify-content:center;padding:16px;">
-    <div class="modal-box" style="max-width:460px;">
-        <h2 id="registro-modal-titulo">Novo registro</h2>
-        <input type="hidden" id="reg-id" />
-        <div id="reg-campos"></div>
-        <div id="msg-modal-registro"></div>
-        <div class="modal-acoes">
-            <button class="btn-secundario" id="btn-cancelar-registro">Cancelar</button>
-            <button class="btn-primario" id="btn-salvar-registro" style="width:auto;padding:10px 20px;">Salvar</button>
         </div>
     </div>
 </div>
@@ -2404,9 +2376,6 @@ function irParaAba(aba) {
     }
     if (aba === "locacoes") {
         carregarLocacoes()
-    }
-    if (aba === "cadastros") {
-        carregarCadastros()
     }
 
     fecharMenuLateral()
@@ -4900,233 +4869,6 @@ async function cancelarLocacao(id) {
 }
 
 // ============================================================
-// ABA "CADASTROS" (módulo multi-nicho: entidades_loja + registros_loja)
-// A estrutura de cada cadastro (campos) vem de entidades_loja, definida
-// pela plataforma. Aqui o lojista só lista e preenche registros: o
-// formulário é montado a partir de "campos". Quem valida de verdade é o
-// trigger do banco; a checagem daqui só dá uma mensagem mais amigável.
-// O primeiro campo da entidade é usado como título de cada registro.
-// ============================================================
-let entidadesAtuais = []
-let entidadeSelecionada = null
-let registrosAtuais = []
-
-async function carregarCadastros() {
-    const msg = document.getElementById("msg-cadastros")
-    const { data, error } = await sb
-        .from("entidades_loja")
-        .select("*")
-        .eq("loja_id", lojaAtual.id)
-        .order("nome", { ascending: true })
-
-    if (error) {
-        msg.innerHTML = `<div class="aviso aviso-erro">Erro ao carregar cadastros.</div>`
-        return
-    }
-    msg.innerHTML = ""
-    entidadesAtuais = data || []
-
-    const seletorWrap = document.getElementById("cad-seletor-wrap")
-    const select = document.getElementById("cad-entidade")
-    const barra = document.getElementById("cad-barra")
-
-    if (!entidadesAtuais.length) {
-        entidadeSelecionada = null
-        registrosAtuais = []
-        seletorWrap.style.display = "none"
-        barra.style.display = "none"
-        document.getElementById("lista-registros").innerHTML = `<p style="color:#8a7361;font-size:14px;">Nenhum cadastro configurado nesta loja ainda. Fale com o suporte pra ativar.</p>`
-        return
-    }
-
-    select.innerHTML = entidadesAtuais.map(e => `<option value="${escaparHtml(e.id)}">${escaparHtml(e.nome)}</option>`).join("")
-    seletorWrap.style.display = entidadesAtuais.length > 1 ? "block" : "none"
-    barra.style.display = "flex"
-
-    const anterior = entidadeSelecionada && entidadesAtuais.find(e => e.id === entidadeSelecionada.id)
-    entidadeSelecionada = anterior || entidadesAtuais[0]
-    select.value = entidadeSelecionada.id
-    await carregarRegistros()
-}
-
-async function carregarRegistros() {
-    const msg = document.getElementById("msg-cadastros")
-    const { data, error } = await sb
-        .from("registros_loja")
-        .select("*")
-        .eq("loja_id", lojaAtual.id)
-        .eq("entidade_id", entidadeSelecionada.id)
-        .order("created_at", { ascending: false })
-        .limit(500)
-
-    if (error) {
-        msg.innerHTML = `<div class="aviso aviso-erro">Erro ao carregar registros.</div>`
-        return
-    }
-    msg.innerHTML = ""
-    registrosAtuais = data || []
-    renderizarRegistros()
-}
-
-function formatarValorCampo(campo, valor) {
-    if (valor === null || valor === undefined || valor === "") return "—"
-    if (campo.tipo === "booleano") return valor ? "Sim" : "Não"
-    if (campo.tipo === "data") return new Date(valor + "T00:00:00").toLocaleDateString("pt-BR")
-    if (campo.tipo === "numero") return Number(valor).toLocaleString("pt-BR")
-    return String(valor)
-}
-
-function renderizarRegistros() {
-    const lista = document.getElementById("lista-registros")
-    lista.innerHTML = ""
-    if (!entidadeSelecionada) return
-
-    const campos = entidadeSelecionada.campos || []
-    const termo = document.getElementById("cad-busca").value.trim().toLowerCase()
-    const visiveis = registrosAtuais.filter(r =>
-        !termo || Object.values(r.dados || {}).some(v => String(v).toLowerCase().includes(termo))
-    )
-
-    if (!visiveis.length) {
-        lista.innerHTML = `<p style="color:#8a7361;font-size:14px;">${termo ? "Nenhum registro encontrado." : 'Nenhum registro ainda. Clique em "Novo registro" pra começar.'}</p>`
-        return
-    }
-
-    visiveis.forEach(r => {
-        const dados = r.dados || {}
-        const titulo = campos.length ? formatarValorCampo(campos[0], dados[campos[0].chave]) : "Registro"
-        const detalhes = campos.slice(1)
-            .filter(c => dados[c.chave] !== undefined && dados[c.chave] !== null && dados[c.chave] !== "")
-            .map(c => `${c.rotulo || c.chave}: ${formatarValorCampo(c, dados[c.chave])}`)
-            .join(" · ")
-
-        const linha = document.createElement("div")
-        linha.className = "produto-linha"
-        linha.innerHTML = `
-            <div class="info">
-                <strong>${escaparHtml(titulo)}</strong>
-                <span>${escaparHtml(detalhes)}</span>
-            </div>
-            <div class="produto-acoes">
-                <button class="btn-icone" title="Editar" onclick="editarRegistro('${r.id}')"><i class="fa fa-pen"></i></button>
-                <button class="btn-icone apagar" title="Apagar" onclick="apagarRegistro('${r.id}')"><i class="fa fa-trash"></i></button>
-            </div>
-        `
-        lista.appendChild(linha)
-    })
-}
-
-document.getElementById("cad-entidade").addEventListener("change", async (e) => {
-    entidadeSelecionada = entidadesAtuais.find(x => x.id === e.target.value) || null
-    document.getElementById("cad-busca").value = ""
-    if (entidadeSelecionada) await carregarRegistros()
-})
-document.getElementById("cad-busca").addEventListener("input", renderizarRegistros)
-
-function montarCampoFormulario(campo, valor) {
-    const rotulo = escaparHtml(campo.rotulo || campo.chave) + (campo.obrigatorio ? " *" : "")
-    const chave = escaparHtml(campo.chave)
-    const v = (valor === null || valor === undefined) ? "" : valor
-
-    if (campo.tipo === "booleano") {
-        return `<div class="campo"><label><input type="checkbox" data-chave="${chave}" ${valor === true ? "checked" : ""} style="width:auto;margin-right:6px;" /> ${rotulo}</label></div>`
-    }
-
-    let controle
-    if (campo.tipo === "selecao") {
-        controle = `<select data-chave="${chave}"><option value="">Selecione...</option>${(campo.opcoes || []).map(o => `<option value="${escaparHtml(o)}" ${o === valor ? "selected" : ""}>${escaparHtml(o)}</option>`).join("")}</select>`
-    } else {
-        const tipoInput = campo.tipo === "numero" ? "number" : (campo.tipo === "data" ? "date" : "text")
-        const extra = campo.tipo === "numero" ? ' step="any"' : ""
-        controle = `<input type="${tipoInput}"${extra} data-chave="${chave}" value="${escaparHtml(v)}" />`
-    }
-    return `<div class="campo"><label>${rotulo}</label>${controle}</div>`
-}
-
-function coletarDadosRegistro() {
-    const dados = {}
-    const faltando = []
-
-    ;(entidadeSelecionada.campos || []).forEach(c => {
-        const el = document.querySelector(`#reg-campos [data-chave="${c.chave}"]`)
-        if (!el) return
-
-        if (c.tipo === "booleano") {
-            dados[c.chave] = el.checked
-            return
-        }
-
-        const bruto = el.value.trim()
-        if (bruto === "") {
-            if (c.obrigatorio) faltando.push(c.rotulo || c.chave)
-            return
-        }
-        dados[c.chave] = c.tipo === "numero" ? Number(bruto) : bruto
-    })
-
-    return { dados, faltando }
-}
-
-function abrirModalRegistro(registro) {
-    if (!entidadeSelecionada) return
-    document.getElementById("registro-modal-titulo").textContent = `${registro ? "Editar" : "Novo"} registro — ${entidadeSelecionada.nome}`
-    document.getElementById("msg-modal-registro").innerHTML = ""
-    document.getElementById("reg-id").value = registro ? registro.id : ""
-
-    const dados = registro ? (registro.dados || {}) : {}
-    document.getElementById("reg-campos").innerHTML = (entidadeSelecionada.campos || [])
-        .map(c => montarCampoFormulario(c, dados[c.chave]))
-        .join("")
-
-    document.getElementById("modal-registro").style.display = "flex"
-}
-
-document.getElementById("btn-novo-registro").addEventListener("click", () => abrirModalRegistro())
-document.getElementById("btn-cancelar-registro").addEventListener("click", () => {
-    document.getElementById("modal-registro").style.display = "none"
-})
-
-function editarRegistro(id) {
-    const r = registrosAtuais.find(x => x.id === id)
-    if (r) abrirModalRegistro(r)
-}
-
-document.getElementById("btn-salvar-registro").addEventListener("click", async () => {
-    const msg = document.getElementById("msg-modal-registro")
-    msg.innerHTML = ""
-    if (!entidadeSelecionada) return
-
-    const id = document.getElementById("reg-id").value
-    const { dados, faltando } = coletarDadosRegistro()
-
-    if (faltando.length) {
-        msg.innerHTML = `<div class="aviso aviso-erro">Preencha: ${escaparHtml(faltando.join(", "))}.</div>`
-        return
-    }
-
-    const query = id
-        ? sb.from("registros_loja").update({ dados }).eq("id", id).eq("loja_id", lojaAtual.id)
-        : sb.from("registros_loja").insert({ loja_id: lojaAtual.id, entidade_id: entidadeSelecionada.id, dados })
-
-    const { error } = await query
-
-    if (error) {
-        msg.innerHTML = `<div class="aviso aviso-erro">Não foi possível salvar: ${escaparHtml(error.message)}</div>`
-        return
-    }
-
-    document.getElementById("modal-registro").style.display = "none"
-    await carregarRegistros()
-})
-
-async function apagarRegistro(id) {
-    if (!confirm("Apagar este registro? Essa ação não pode ser desfeita.")) return
-    const { error } = await sb.from("registros_loja").delete().eq("id", id).eq("loja_id", lojaAtual.id)
-    if (error) { alert("Não foi possível apagar: " + error.message); return }
-    await carregarRegistros()
-}
-
-// ============================================================
 // TROCAR DE ABA ARRASTANDO NO CORPO DA PÁGINA (SWIPE)
 // ============================================================
 ;(function(){
@@ -5148,7 +4890,7 @@ async function apagarRegistro(id) {
     // trocar a aba que está por trás.
     function algumOverlayAberto() {
         const comClasseAberto = ["modal-produto", "menu-lateral", "painel-notif"]
-        const comDisplayFlex = ["modal-garcom", "modal-detalhes-mesa", "modal-agendamento", "modal-locacao", "modal-registro", "modal-garcom-iframe"]
+        const comDisplayFlex = ["modal-garcom", "modal-detalhes-mesa", "modal-agendamento", "modal-locacao", "modal-garcom-iframe"]
         return comClasseAberto.some(id => document.getElementById(id).classList.contains("aberto"))
             || comDisplayFlex.some(id => document.getElementById(id).style.display === "flex")
     }
