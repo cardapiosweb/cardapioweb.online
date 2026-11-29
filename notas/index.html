@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <title>Notas</title>
+    <style>
+        :root{--bg:#f6f5f2;--card:#ffffff;--texto:#1f1d1a;--suave:#6b665e;--linha:#ddd8cf;--acento:#2f6f5e;--acento-texto:#ffffff;--erro:#b23a2e;--ok:#2f6f5e;}
+        @media (prefers-color-scheme: dark){
+            :root{--bg:#161513;--card:#201f1c;--texto:#f1eee8;--suave:#a39e94;--linha:#37342f;--acento:#5fb59d;--acento-texto:#10231d;--erro:#e5857a;--ok:#5fb59d;}
+        }
+        *{box-sizing:border-box;}
+        body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--bg);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+        .tela{display:none;width:100%;max-width:400px;}
+        .tela.ativa{display:block;}
+        .card{background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:24px;}
+        h1{margin:0 0 4px;font-size:24px;}
+        .sub{margin:0 0 20px;color:var(--suave);font-size:14px;line-height:1.4;}
+        .abas{display:flex;gap:4px;margin-bottom:18px;background:var(--bg);border-radius:10px;padding:4px;}
+        .abas button{flex:1;padding:9px;border:0;border-radius:8px;background:transparent;color:var(--suave);font-size:14px;font-weight:600;cursor:pointer;}
+        .abas button.ativa{background:var(--card);color:var(--texto);box-shadow:0 1px 3px rgba(0,0,0,.12);}
+        label{display:block;margin:0 0 6px;font-size:13px;font-weight:600;}
+        input{width:100%;padding:11px 12px;margin-bottom:14px;border:1.5px solid var(--linha);border-radius:9px;background:var(--bg);color:var(--texto);font-size:16px;}
+        input:focus{outline:2px solid var(--acento);outline-offset:1px;}
+        .btn{width:100%;padding:12px;border:0;border-radius:9px;background:var(--acento);color:var(--acento-texto);font-size:15px;font-weight:700;cursor:pointer;}
+        .btn:disabled{opacity:.6;cursor:default;}
+        .btn-link{margin-top:14px;width:100%;border:0;background:transparent;color:var(--suave);font-size:13px;text-decoration:underline;cursor:pointer;}
+        .msg{min-height:20px;margin:0 0 12px;font-size:13px;line-height:1.4;}
+        .msg.erro{color:var(--erro);}
+        .msg.ok{color:var(--ok);}
+        .topo-app{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+        #app-email{margin:0;color:var(--suave);font-size:13px;word-break:break-all;}
+        .btn-sair{padding:8px 14px;border:1.5px solid var(--linha);border-radius:9px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;}
+    </style>
+</head>
+<body>
+
+    <!-- Carregando (enquanto confere se já existe sessão) -->
+    <section class="tela ativa" id="tela-carregando">
+        <p class="sub" style="text-align:center;">Carregando...</p>
+    </section>
+
+    <!-- Entrar / Criar conta -->
+    <section class="tela" id="tela-auth">
+        <div class="card">
+            <h1>Notas</h1>
+            <p class="sub">Suas notas, lugares e compromissos organizados por dia.</p>
+
+            <div class="abas">
+                <button type="button" id="aba-entrar" class="ativa">Entrar</button>
+                <button type="button" id="aba-criar">Criar conta</button>
+            </div>
+
+            <form id="form-auth" novalidate>
+                <label for="auth-email">E-mail</label>
+                <input type="email" id="auth-email" autocomplete="email" inputmode="email" />
+
+                <label for="auth-senha">Senha</label>
+                <input type="password" id="auth-senha" autocomplete="current-password" />
+
+                <p class="msg" id="auth-msg" role="status"></p>
+                <button type="submit" class="btn" id="auth-botao">Entrar</button>
+            </form>
+
+            <button type="button" class="btn-link" id="btn-esqueci">Esqueci minha senha</button>
+        </div>
+    </section>
+
+    <!-- Nova senha (abre pelo link do e-mail de recuperação) -->
+    <section class="tela" id="tela-nova-senha">
+        <div class="card">
+            <h1>Nova senha</h1>
+            <p class="sub">Escolha uma senha nova para a sua conta.</p>
+            <form id="form-nova-senha" novalidate>
+                <label for="nova-senha">Nova senha</label>
+                <input type="password" id="nova-senha" autocomplete="new-password" />
+                <p class="msg" id="nova-senha-msg" role="status"></p>
+                <button type="submit" class="btn" id="nova-senha-botao">Salvar senha</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- App (por enquanto só um marcador: os lugares entram no próximo passo) -->
+    <section class="tela" id="tela-app">
+        <div class="card">
+            <div class="topo-app">
+                <p id="app-email"></p>
+                <button type="button" class="btn-sair" id="btn-sair">Sair</button>
+            </div>
+            <h1 style="margin-top:20px;">Olá!</h1>
+            <p class="sub">Login funcionando. Aqui vão entrar os seus lugares e notas.</p>
+        </div>
+    </section>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="./notas.js"></script>
+</body>
+</html>

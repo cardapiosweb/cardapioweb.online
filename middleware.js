@@ -1,7 +1,7 @@
 import { next } from '@vercel/edge'
 
 export const config = {
-  matcher: ['/', '/admin.html']
+  matcher: ['/', '/admin.html', '/notas', '/notas/:path*']
 }
 
 const HOSTS_PLATAFORMA = [
@@ -30,6 +30,17 @@ function headersLimpos(originais) {
 
 export default async function middleware(request) {
   const hostname = request.headers.get('host')?.split(':')[0] || ''
+
+  // O app Notas (pasta /notas) só existe nos hostnames da plataforma.
+  // Em domínio de loja, o caminho responde 404 como se não existisse.
+  const caminho = new URL(request.url).pathname
+  if (caminho === '/notas' || caminho.startsWith('/notas/')) {
+    if (ehHostnamePlataforma(hostname)) return next()
+    return new Response('Não encontrado', {
+      status: 404,
+      headers: { 'content-type': 'text/plain; charset=utf-8' }
+    })
+  }
 
   // Trava anti-loop: essa já é a nossa sub-requisição interna (sem Range).
   // Deixa seguir o fluxo normal da Vercel sem reprocessar nada.
