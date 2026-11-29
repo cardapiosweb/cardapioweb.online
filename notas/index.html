@@ -32,6 +32,27 @@
         .topo-app{display:flex;align-items:center;justify-content:space-between;gap:12px;}
         #app-email{margin:0;color:var(--suave);font-size:13px;word-break:break-all;}
         .btn-sair{padding:8px 14px;border:1.5px solid var(--linha);border-radius:9px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;}
+        .tela.larga{max-width:640px;}
+        textarea,select{width:100%;padding:11px 12px;margin-bottom:14px;border:1.5px solid var(--linha);border-radius:9px;background:var(--bg);color:var(--texto);font-size:16px;font-family:inherit;}
+        textarea{min-height:80px;resize:vertical;}
+        .barra{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+        .barra input,.barra select{flex:1;min-width:140px;width:auto;margin-bottom:0;}
+        .btn-auto{width:auto;padding:11px 16px;}
+        .btn-sec{background:transparent;color:var(--texto);border:1.5px solid var(--linha);margin-bottom:8px;}
+        .lugar{border:1px solid var(--linha);border-radius:12px;padding:14px;margin-bottom:10px;}
+        .lugar h3{margin:0 0 2px;font-size:16px;}
+        .lugar .meta{margin:0 0 8px;color:var(--suave);font-size:13px;line-height:1.4;white-space:pre-wrap;}
+        .etiqueta{display:inline-block;padding:2px 8px;margin-bottom:8px;border-radius:99px;border:1px solid var(--linha);font-size:12px;}
+        .acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+        .acoes button,.acoes a{padding:7px 12px;border:1.5px solid var(--linha);border-radius:8px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;}
+        .lugar iframe{width:100%;height:220px;border:0;border-radius:10px;margin-top:10px;}
+        .modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55);z-index:50;}
+        .modal-box{width:100%;max-width:440px;max-height:90vh;overflow:auto;padding:20px;background:var(--card);border:1px solid var(--linha);border-radius:14px;}
+        .modal-box h2{margin:0 0 14px;font-size:20px;}
+        .check{display:flex;align-items:center;margin-bottom:14px;font-weight:400;}
+        .check input{width:auto;margin:0 8px 0 0;}
+        .modal-acoes{display:flex;gap:8px;}
+        .modal-acoes .btn{flex:1;}
     </style>
 </head>
 <body>
@@ -81,17 +102,63 @@
         </div>
     </section>
 
-    <!-- App (por enquanto só um marcador: os lugares entram no próximo passo) -->
-    <section class="tela" id="tela-app">
+    <!-- App: lugares -->
+    <section class="tela larga" id="tela-app">
+        <div class="topo-app" style="margin-bottom:14px;">
+            <p id="app-email"></p>
+            <button type="button" class="btn-sair" id="btn-sair">Sair</button>
+        </div>
+
         <div class="card">
-            <div class="topo-app">
-                <p id="app-email"></p>
-                <button type="button" class="btn-sair" id="btn-sair">Sair</button>
+            <h1>Lugares</h1>
+            <p class="sub">Salve endereços e consulte quando precisar.</p>
+
+            <div class="barra">
+                <input type="search" id="lugares-busca" placeholder="Buscar lugar..." />
+                <select id="lugares-filtro-etiqueta"></select>
+                <button type="button" class="btn btn-auto" id="btn-novo-lugar">+ Novo lugar</button>
             </div>
-            <h1 style="margin-top:20px;">Olá!</h1>
-            <p class="sub">Login funcionando. Aqui vão entrar os seus lugares e notas.</p>
+            <p class="msg" id="lugares-msg" role="status"></p>
+            <div id="lugares-lista"></div>
         </div>
     </section>
+
+    <!-- Modal: novo lugar -->
+    <div class="modal" id="modal-lugar" style="display:none;">
+        <div class="modal-box">
+            <h2>Novo lugar</h2>
+            <form id="form-lugar" novalidate>
+                <button type="button" class="btn btn-sec" id="btn-gps">Usar minha localização</button>
+                <p class="msg" id="gps-msg" role="status"></p>
+
+                <label for="lugar-nome">Nome *</label>
+                <input type="text" id="lugar-nome" maxlength="120" />
+
+                <label for="lugar-endereco">Endereço</label>
+                <input type="text" id="lugar-endereco" maxlength="300" />
+
+                <label for="lugar-link">Link do Google Maps (opcional)</label>
+                <input type="url" id="lugar-link" maxlength="500" placeholder="https://..." />
+
+                <label for="lugar-etiqueta">Etiqueta</label>
+                <input type="text" id="lugar-etiqueta" maxlength="40" placeholder="Ex: saúde, comida, trabalho" />
+
+                <label for="lugar-visitado">Visitado em</label>
+                <input type="date" id="lugar-visitado" />
+
+                <label for="lugar-observacao">Observação</label>
+                <textarea id="lugar-observacao" maxlength="2000"></textarea>
+
+                <label class="check"><input type="checkbox" id="lugar-favorito" /> Favorito</label>
+
+                <p class="msg" id="lugar-msg" role="status"></p>
+                <div class="modal-acoes">
+                    <button type="button" class="btn btn-sec" id="lugar-cancelar" style="margin-bottom:0;">Cancelar</button>
+                    <button type="submit" class="btn" id="lugar-salvar">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script src="./notas.js"></script>
