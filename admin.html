@@ -1550,31 +1550,15 @@ return
 const abasAdminValidado = document.getElementById("el-abas-usar-padrao").checked ? null : abasEditandoAtual
 
 const nichoSelecionado = document.getElementById("el-nicho").value
-const ehNichoAgendamentoEditar = nichoSelecionado === "agendamento"
-const ehNichoHospedagemEditar = nichoSelecionado === "hospedagem"
 
-const modoLoja = ehNichoAgendamentoEditar
-? { permiteDelivery: false, usaDelivery: false, permiteRetirada: false, usaMesa: false, usaEncomenda: false }
-: ehNichoHospedagemEditar
-? { permiteDelivery: false, usaDelivery: false, permiteRetirada: false, usaMesa: false, usaEncomenda: false, usaQuarto: true }
-: {
-permiteDelivery: document.getElementById("el-modo-delivery").checked,
-usaDelivery: document.getElementById("el-modo-delivery").checked,
-permiteRetirada: document.getElementById("el-modo-retirada").checked,
-usaMesa: document.getElementById("el-modo-mesa").checked,
-usaEncomenda: document.getElementById("el-modo-encomenda").checked
-}
-
-const modulosAtivos = {
-catalogo: nichoSelecionado === "catalogo" || nichoSelecionado === "hospedagem",
-pedido_carrinho: nichoSelecionado === "catalogo" || nichoSelecionado === "hospedagem",
-mesa: (ehNichoAgendamentoEditar || ehNichoHospedagemEditar) ? false : document.getElementById("el-modo-mesa").checked,
-encomenda: (ehNichoAgendamentoEditar || ehNichoHospedagemEditar) ? false : document.getElementById("el-modo-encomenda").checked,
-agendamento: document.getElementById("el-modulo-agendamento").checked,
-agendamento_self_service: ehNichoAgendamentoEditar && document.getElementById("el-modulo-agendamento-self").checked,
-locacao: document.getElementById("el-modulo-locacao").checked,
-locacao_self_service: false
-}
+// modoLoja e modulosAtivos vêm do manifesto (modulos.js). Na edição vale o
+// campo "nichosEdicao" de cada módulo (Agendamentos e Locações valem em
+// qualquer nicho). O id do checkbox é o do wizard trocando "nl-" por "el-".
+const { modoLoja, modulosAtivos } = window.montarModoEModulos(
+nichoSelecionado,
+m => document.getElementById(m.checkboxId.replace(/^nl-/, "el-")).checked,
+"nichosEdicao"
+)
 
 const atualizacao = {
 nome: nome,

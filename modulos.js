@@ -40,14 +40,16 @@ window.ABAS_ADMIN_DEFINICAO = [
 // ============================================================
 //   modoLoja:      flags de modo_loja que o módulo liga (ex: usaMesa)
 //   modulosAtivos: flags de modulos_ativos que o módulo liga (ex: locacao)
+//   nichosEdicao:  (opcional) nichos em que o módulo vale no "Editar loja".
+//                  Sem ele, vale o mesmo "nichos" do wizard.
 window.MODULOS_WIZARD = [
     { checkboxId: "nl-modo-delivery", rotulo: "Delivery", desc: "Cliente pede e recebe em casa.", nichos: ["catalogo"], recomendadoEm: ["catalogo"], modoLoja: ["permiteDelivery", "usaDelivery"] },
     { checkboxId: "nl-modo-retirada", rotulo: "Retirada", desc: "Cliente busca o pedido no balcão.", nichos: ["catalogo"], recomendadoEm: ["catalogo"], modoLoja: ["permiteRetirada"] },
     { checkboxId: "nl-modo-mesa", rotulo: "Mesa", desc: "Atendimento com QR Code na mesa (modo garçom).", nichos: ["catalogo"], recomendadoEm: [], modoLoja: ["usaMesa"], modulosAtivos: ["mesa"] },
     { checkboxId: "nl-modo-encomenda", rotulo: "Encomenda", desc: "Pedidos programados com antecedência (ex: bolos, festas).", nichos: ["catalogo"], recomendadoEm: [], modoLoja: ["usaEncomenda"], modulosAtivos: ["encomenda"] },
-    { checkboxId: "nl-modulo-agendamento", rotulo: "Agendamentos", desc: "Aba no admin pra controlar horários marcados.", nichos: ["agendamento"], recomendadoEm: ["agendamento"], modulosAtivos: ["agendamento"] },
+    { checkboxId: "nl-modulo-agendamento", rotulo: "Agendamentos", desc: "Aba no admin pra controlar horários marcados.", nichos: ["agendamento"], nichosEdicao: ["catalogo", "agendamento", "hospedagem"], recomendadoEm: ["agendamento"], modulosAtivos: ["agendamento"] },
     { checkboxId: "nl-modulo-agendamento-self", rotulo: "Cliente agenda sozinho", desc: "O cliente escolhe o horário direto pelo site, sem precisar chamar no WhatsApp.", nichos: ["agendamento"], recomendadoEm: [], modulosAtivos: ["agendamento_self_service"] },
-    { checkboxId: "nl-modulo-locacao", rotulo: "Locações", desc: "Aba no admin pra controlar aluguel de itens (ex: equipamento, roupa de festa).", nichos: ["catalogo", "agendamento", "hospedagem"], recomendadoEm: [], modulosAtivos: ["locacao"] },
+    { checkboxId: "nl-modulo-locacao", rotulo: "Locações", desc: "Aba no admin pra controlar aluguel de itens (ex: equipamento, roupa de festa).", nichos: ["catalogo", "agendamento", "hospedagem"], nichosEdicao: ["catalogo", "agendamento", "hospedagem"], recomendadoEm: [], modulosAtivos: ["locacao"] },
 ]
 
 
@@ -67,7 +69,7 @@ window.NICHOS_BASE = {
     hospedagem: { modoLoja: { usaQuarto: true }, modulosAtivos: { catalogo: true, pedido_carrinho: true } },
 }
 
-window.montarModoEModulos = function (nicho, estaMarcado) {
+window.montarModoEModulos = function (nicho, estaMarcado, campoNichos) {
     const base = (window.NICHOS_BASE || {})[nicho] || { modoLoja: {}, modulosAtivos: {} }
 
     const modoLoja = {
@@ -82,7 +84,8 @@ window.montarModoEModulos = function (nicho, estaMarcado) {
     }
 
     ;(window.MODULOS_WIZARD || []).forEach(m => {
-        if (!m.nichos.includes(nicho) || !estaMarcado(m)) return
+        const nichosDoModulo = m[campoNichos || "nichos"] || m.nichos
+        if (!nichosDoModulo.includes(nicho) || !estaMarcado(m)) return
         ;(m.modoLoja || []).forEach(flag => { modoLoja[flag] = true })
         ;(m.modulosAtivos || []).forEach(flag => { modulosAtivos[flag] = true })
     })

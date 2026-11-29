@@ -5,6 +5,25 @@ const supabaseAdmin = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 )
 
+// Lista todos os arquivos de um prefixo do Storage, entrando nas subpastas
+// (no Supabase, pasta aparece na listagem com id nulo).
+async function listarArquivosRecursivo(prefixo) {
+  const caminhos = []
+  let offset = 0
+  while (true) {
+    const { data, error } = await supabaseAdmin.storage.from('midia').list(prefixo, { limit: 100, offset })
+    if (error) throw error
+    if (!data || !data.length) break
+    for (const item of data) {
+      if (item.id) caminhos.push(`${prefixo}/${item.name}`)
+      else caminhos.push(...await listarArquivosRecursivo(`${prefixo}/${item.name}`))
+    }
+    if (data.length < 100) break
+    offset += 100
+  }
+  return caminhos
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, erro: 'Método não permitido' })
 
@@ -40,40 +59,31 @@ export default async function handler(req, res) {
 
   const erros = []
 
-  // 1) Storage — tudo salvo sob o prefixo `{lojaId}/...` (logo, banner,
-  //    fotos de produto, referência de encomenda)
+  // 1) A loja em si. As tabelas filhas (produtos, pedidos, domínios etc.)
+  //    saem junto por ON DELETE CASCADE, e as assinaturas ficam com
+  //    loja_id nulo (ON DELETE SET NULL), mantendo o histórico financeiro.
+  //    Vem ANTES de apagar o login do lojista, já que owner_user_id é FK
+  //    para auth.users: apagar o usuário primeiro, com a loja ainda
+  //    referenciando ele, é rejeitado pelo Postgres (erro genérico
+  //    "Database error deleting user" do GoTrue).
+  //    Se falhar aqui, para tudo: nada foi apagado (nem arquivos do Storage).
+  const { error: erroDelete } = await supabaseAdmin.from('lojas').delete().eq('id', lojaId)
+  if (erroDelete) {
+    return res.status(500).json({ ok: false, erros: [`lojas: ${erroDelete.message}`] })
+  }
+
+  // 2) Storage — tudo salvo sob o prefixo `{lojaId}/...` (logo, banner,
+  //    fotos de produto, referência de encomenda), incluindo subpastas.
+  //    Cascade não alcança o Storage, por isso continua sendo feito aqui.
   try {
-    const { data: arquivos } = await supabaseAdmin.storage.from('midia').list(lojaId, { limit: 1000 })
-    if (arquivos && arquivos.length) {
-      const caminhos = arquivos.map(a => `${lojaId}/${a.name}`)
-      const { error } = await supabaseAdmin.storage.from('midia').remove(caminhos)
+    const caminhos = await listarArquivosRecursivo(lojaId)
+    for (let i = 0; i < caminhos.length; i += 500) {
+      const { error } = await supabaseAdmin.storage.from('midia').remove(caminhos.slice(i, i + 500))
       if (error) erros.push(`storage: ${error.message}`)
     }
   } catch (err) {
     erros.push(`storage: ${err.message}`)
   }
-
-  // 2) Tabelas operacionais (best effort — segue mesmo se alguma não existir)
-  const tabelas = ['produtos', 'pedidos_mesa', 'relatorio_dia', 'comandas_finalizadas', 'pedidos_encomenda', 'funcionarios', 'agendamentos_loja', 'locacoes_loja']
-  for (const tabela of tabelas) {
-    const { error } = await supabaseAdmin.from(tabela).delete().eq('loja_id', lojaId)
-    if (error && !/does not exist|schema cache/i.test(error.message || '')) erros.push(`${tabela}: ${error.message}`)
-  }
-
-  // 3) Domínio(s)
-  const { error: erroDominios } = await supabaseAdmin.from('dominios_loja').delete().eq('loja_id', lojaId)
-  if (erroDominios) erros.push(`dominios_loja: ${erroDominios.message}`)
-
-  // 4) Assinatura — mantém o histórico financeiro, só desvincula da loja
-  const { error: erroAssinatura } = await supabaseAdmin.from('assinaturas').update({ loja_id: null }).eq('loja_id', lojaId)
-  if (erroAssinatura) erros.push(`assinaturas: ${erroAssinatura.message}`)
-
-  // 5) A loja em si — precisa vir ANTES de apagar o login do lojista,
-  //    já que owner_user_id é FK para auth.users: apagar o usuário
-  //    primeiro, com a loja ainda referenciando ele, é rejeitado pelo
-  //    Postgres (erro genérico "Database error deleting user" do GoTrue).
-  const { error: erroDelete } = await supabaseAdmin.from('lojas').delete().eq('id', lojaId)
-  if (erroDelete) erros.push(`lojas: ${erroDelete.message}`)
 
   // 6) Só agora, com a loja já removida, apaga a conta de login do
   //    lojista (se existir e não for compartilhada com outra loja)
