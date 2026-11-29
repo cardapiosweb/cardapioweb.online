@@ -122,6 +122,7 @@ $("btn-sair").addEventListener("click", async () => {
     await sb.auth.signOut()
     lugares = []
     renderLugares()
+    limparMetas()
 })
 
 // ---------- App ----------
@@ -435,4 +436,302 @@ $("form-lugar").addEventListener("submit", async (e) => {
 
     fecharModalLugar()
     await carregarLugares()
+})
+
+
+// ============================================================
+// METAS (caixinhas)
+// ============================================================
+let metas = []
+let metaAberta = null // { resumo, caixinhas }
+
+const MODELOS_PRONTOS = {
+    "52":  { nome: "Desafio das 52 semanas",    total: "1378", qtd: 52,  modelo: "crescente" },
+    "100": { nome: "Desafio dos 100 envelopes", total: "5050", qtd: 100, modelo: "crescente" },
+    "30":  { nome: "Desafio de 30 dias",        total: "465",  qtd: 30,  modelo: "crescente" }
+}
+
+function formatarReais(centavos) {
+    return (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+}
+
+// Aceita "1000", "1.000", "1000,50", "1.000,50", "R$ 1.000,50"
+function lerReaisEmCentavos(texto) {
+    let t = (texto || "").replace(/[R$\s]/g, "")
+    if (!t) return null
+    if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".")
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "")
+    if (!/^\d+(\.\d{1,2})?$/.test(t)) return null
+    return Math.round(parseFloat(t) * 100)
+}
+
+// Mesma regra da função criar_meta do banco (só para a prévia na tela;
+// quem manda de verdade é o banco).
+function calcularCaixinhas(totalCentavos, qtd, modelo) {
+    const valores = []
+    if (modelo === "iguais") {
+        const base = Math.floor(totalCentavos / qtd)
+        const resto = totalCentavos % qtd
+        for (let g = 1; g <= qtd; g++) valores.push(base + (g <= resto ? 1 : 0))
+    } else {
+        const soma = qtd * (qtd + 1) / 2
+        for (let g = 1; g <= qtd; g++) {
+            valores.push(
+                Math.round(totalCentavos * (g * (g + 1) / 2) / soma)
+                - Math.round(totalCentavos * ((g - 1) * g / 2) / soma)
+            )
+        }
+    }
+    return valores
+}
+
+function percentual(guardado, total) {
+    return total > 0 ? Math.min(100, Math.floor(guardado * 100 / total)) : 0
+}
+
+function limparMetas() {
+    metas = []
+    metaAberta = null
+    $("metas-visao-detalhe").style.display = "none"
+    $("metas-visao-lista").style.display = ""
+    $("metas-lista").innerHTML = ""
+    mostrarAbaApp("lugares")
+}
+
+// ---------- Abas Lugares / Metas ----------
+function mostrarAbaApp(aba) {
+    $("aba-lugares").classList.toggle("ativa", aba === "lugares")
+    $("aba-metas").classList.toggle("ativa", aba === "metas")
+    $("painel-lugares").style.display = aba === "lugares" ? "" : "none"
+    $("painel-metas").style.display = aba === "metas" ? "" : "none"
+    if (aba === "metas" && !metaAberta) carregarMetas()
+}
+
+$("aba-lugares").addEventListener("click", () => mostrarAbaApp("lugares"))
+$("aba-metas").addEventListener("click", () => mostrarAbaApp("metas"))
+
+// ---------- Lista ----------
+async function carregarMetas() {
+    mostrarMsg($("metas-msg"), "")
+    const { data, error } = await sb.from("metas_resumo").select("*")
+        .order("created_at", { ascending: false })
+    if (error) { mostrarMsg($("metas-msg"), "Não foi possível carregar suas metas.", "erro"); return }
+    metas = data || []
+    renderMetas()
+}
+
+function renderMetas() {
+    const lista = $("metas-lista")
+    lista.innerHTML = ""
+
+    if (!metas.length) {
+        const p = document.createElement("p")
+        p.className = "sub"
+        p.textContent = "Você ainda não criou nenhuma meta. Toque em “+ Nova meta”."
+        lista.appendChild(p)
+        return
+    }
+
+    metas.forEach(m => {
+        const item = document.createElement("div")
+        item.className = "meta-item"
+
+        const titulo = document.createElement("h3")
+        titulo.textContent = m.nome
+        item.appendChild(titulo)
+
+        const pct = percentual(Number(m.guardado_centavos), Number(m.valor_total_centavos))
+        const resumo = document.createElement("p")
+        resumo.className = "meta"
+        resumo.textContent = formatarReais(Number(m.guardado_centavos)) + " de "
+            + formatarReais(Number(m.valor_total_centavos)) + " (" + pct + "%) · "
+            + m.marcadas + " de " + m.qtd_caixinhas + " caixinhas"
+        item.appendChild(resumo)
+
+        const prog = document.createElement("div")
+        prog.className = "prog"
+        const barra = document.createElement("div")
+        barra.style.width = pct + "%"
+        prog.appendChild(barra)
+        item.appendChild(prog)
+
+        item.appendChild(criarBotao("Abrir", () => abrirMeta(m.id)))
+        lista.appendChild(item)
+    })
+}
+
+// ---------- Detalhe ----------
+async function abrirMeta(id) {
+    const { data, error } = await sb.from("caixinhas")
+        .select("id, numero, valor_centavos, marcada_em")
+        .eq("meta_id", id)
+        .order("numero")
+    if (error) { mostrarMsg($("metas-msg"), "Não foi possível abrir a meta.", "erro"); return }
+
+    const resumo = metas.find(m => m.id === id)
+    if (!resumo) return
+    metaAberta = { resumo, caixinhas: data || [] }
+
+    $("metas-visao-lista").style.display = "none"
+    $("metas-visao-detalhe").style.display = ""
+    mostrarMsg($("meta-msg"), "")
+    renderDetalheMeta()
+}
+
+function renderDetalheMeta() {
+    if (!metaAberta) return
+    const { resumo, caixinhas } = metaAberta
+
+    const marcadas = caixinhas.filter(c => c.marcada_em)
+    const guardado = marcadas.reduce((s, c) => s + Number(c.valor_centavos), 0)
+    const total = Number(resumo.valor_total_centavos)
+    const pct = percentual(guardado, total)
+
+    $("meta-titulo").textContent = resumo.nome
+    $("meta-resumo").textContent = formatarReais(guardado) + " de " + formatarReais(total)
+        + " (" + pct + "%) · " + marcadas.length + " de " + caixinhas.length + " caixinhas"
+        + (marcadas.length === caixinhas.length && caixinhas.length > 0 ? " · Meta concluída!" : "")
+    $("meta-barra").style.width = pct + "%"
+
+    const grade = $("meta-grade")
+    grade.innerHTML = ""
+    caixinhas.forEach(c => {
+        const b = document.createElement("button")
+        b.type = "button"
+        b.className = "caixinha" + (c.marcada_em ? " marcada" : "")
+
+        const num = document.createElement("strong")
+        num.textContent = "#" + c.numero
+        b.appendChild(num)
+
+        const valor = document.createElement("span")
+        valor.textContent = formatarReais(Number(c.valor_centavos))
+        b.appendChild(valor)
+
+        if (c.marcada_em) {
+            const data = document.createElement("div")
+            data.textContent = formatarData(c.marcada_em).slice(0, 5)
+            b.appendChild(data)
+        }
+
+        b.addEventListener("click", () => alternarCaixinha(c))
+        grade.appendChild(b)
+    })
+}
+
+async function alternarCaixinha(c) {
+    let novo = null
+    if (c.marcada_em) {
+        if (!confirm("Desmarcar a caixinha #" + c.numero + "?")) return
+    } else {
+        novo = hojeISO()
+    }
+
+    const { error } = await sb.from("caixinhas").update({ marcada_em: novo }).eq("id", c.id)
+    if (error) { mostrarMsg($("meta-msg"), "Não foi possível atualizar a caixinha.", "erro"); return }
+
+    mostrarMsg($("meta-msg"), "")
+    c.marcada_em = novo
+    renderDetalheMeta()
+}
+
+async function voltarParaMetas() {
+    metaAberta = null
+    $("metas-visao-detalhe").style.display = "none"
+    $("metas-visao-lista").style.display = ""
+    await carregarMetas()
+}
+
+$("btn-voltar-metas").addEventListener("click", voltarParaMetas)
+
+$("btn-apagar-meta").addEventListener("click", async () => {
+    if (!metaAberta) return
+    if (!confirm("Apagar esta meta e todo o histórico das caixinhas? Essa ação não pode ser desfeita.")) return
+    const { error } = await sb.from("metas").delete().eq("id", metaAberta.resumo.id)
+    if (error) { mostrarMsg($("meta-msg"), "Não foi possível apagar a meta.", "erro"); return }
+    await voltarParaMetas()
+})
+
+// ---------- Nova meta ----------
+function atualizarPreviaMeta() {
+    const total = lerReaisEmCentavos($("meta-total").value)
+    const qtd = parseInt($("meta-qtd").value, 10)
+    const modelo = $("meta-modelo").value
+    const previa = $("meta-previa")
+
+    if (!total || !qtd || qtd < 2 || qtd > 500) { previa.textContent = ""; return }
+    const minimo = modelo === "crescente" ? qtd * (qtd + 1) / 2 : qtd
+    if (total < minimo) { previa.textContent = "O valor total é pequeno demais para essa quantidade."; return }
+
+    const v = calcularCaixinhas(total, qtd, modelo)
+    previa.textContent = modelo === "iguais"
+        ? "Cada caixinha: cerca de " + formatarReais(v[0]) + "."
+        : "Da primeira (" + formatarReais(v[0]) + ") até a última (" + formatarReais(v[v.length - 1]) + ")."
+}
+
+;["meta-total", "meta-qtd", "meta-modelo"].forEach(id => {
+    $(id).addEventListener("input", atualizarPreviaMeta)
+})
+
+function abrirModalMeta() {
+    $("form-meta").reset()
+    mostrarMsg($("meta-form-msg"), "")
+    $("meta-previa").textContent = ""
+    $("modal-meta").style.display = "flex"
+    $("meta-nome").focus()
+}
+
+function fecharModalMeta() {
+    $("modal-meta").style.display = "none"
+}
+
+$("btn-nova-meta").addEventListener("click", abrirModalMeta)
+$("meta-cancelar").addEventListener("click", fecharModalMeta)
+$("modal-meta").addEventListener("click", (e) => {
+    if (e.target === $("modal-meta")) fecharModalMeta()
+})
+
+document.querySelectorAll(".modelos button").forEach(btn => {
+    btn.addEventListener("click", () => {
+        const m = MODELOS_PRONTOS[btn.dataset.modelo]
+        if (!m) return
+        $("meta-nome").value = m.nome
+        $("meta-total").value = m.total
+        $("meta-qtd").value = m.qtd
+        $("meta-modelo").value = m.modelo
+        atualizarPreviaMeta()
+    })
+})
+
+$("form-meta").addEventListener("submit", async (e) => {
+    e.preventDefault()
+    const msg = $("meta-form-msg")
+    const botao = $("meta-salvar")
+
+    const nome = $("meta-nome").value.trim()
+    const total = lerReaisEmCentavos($("meta-total").value)
+    const qtd = parseInt($("meta-qtd").value, 10)
+    const modelo = $("meta-modelo").value
+
+    if (!nome) { mostrarMsg(msg, "Dê um nome à meta.", "erro"); return }
+    if (!total || total <= 0) { mostrarMsg(msg, "Informe o valor total, por exemplo 1000 ou 1.000,50.", "erro"); return }
+    if (total > 1000000000) { mostrarMsg(msg, "O valor total é grande demais.", "erro"); return }
+    if (!qtd || qtd < 2 || qtd > 500) { mostrarMsg(msg, "A quantidade de caixinhas deve ficar entre 2 e 500.", "erro"); return }
+    const minimo = modelo === "crescente" ? qtd * (qtd + 1) / 2 : qtd
+    if (total < minimo) { mostrarMsg(msg, "O valor total é pequeno demais para essa quantidade de caixinhas.", "erro"); return }
+
+    botao.disabled = true
+    const { data, error } = await sb.rpc("criar_meta", {
+        p_nome: nome,
+        p_total_centavos: total,
+        p_qtd: qtd,
+        p_modelo: modelo
+    })
+    botao.disabled = false
+
+    if (error) { mostrarMsg(msg, "Não foi possível criar a meta. Tente de novo.", "erro"); return }
+
+    fecharModalMeta()
+    await carregarMetas()
+    await abrirMeta(data)
 })
