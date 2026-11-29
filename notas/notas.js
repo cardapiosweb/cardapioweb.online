@@ -796,13 +796,21 @@ async function abrirMetaDaLinha(id) {
     await abrirMeta(id)
 }
 
+function abrirCarteiraDaLinha(dia) {
+    mesAtual = mesIni(dia)
+    mostrarAbaApp("carteira")
+}
+
 function criarItemDia(it) {
     const linha = document.createElement("div")
     linha.className = "dia-item"
 
     const ico = document.createElement("span")
     ico.className = "dia-ico"
-    ico.textContent = it.tipo === "lugar" ? "📍" : it.tipo === "nota" ? "📝" : "📦"
+    if (it.tipo === "lugar") ico.textContent = "📍"
+    else if (it.tipo === "nota") ico.textContent = "📝"
+    else if (it.tipo === "lancamento") ico.textContent = it.detalhe === "entrada" ? "💰" : "💸"
+    else ico.textContent = "📦"
     linha.appendChild(ico)
 
     const corpo = document.createElement("div")
@@ -840,6 +848,17 @@ function criarItemDia(it) {
                 a.textContent = "Abrir no mapa"
                 corpo.appendChild(a)
             }
+        } else if (it.tipo === "lancamento") {
+            const entrada = it.detalhe === "entrada"
+            const p = document.createElement("p")
+            p.className = "meta"
+            p.appendChild(document.createTextNode(entrada ? "Entrada: " : "Saída: "))
+            const valor = document.createElement("span")
+            valor.className = "lanc-valor " + (entrada ? "entrada" : "saida")
+            valor.textContent = (entrada ? "+ " : "− ") + formatarReais(Number(it.valor_centavos))
+            p.appendChild(valor)
+            corpo.appendChild(p)
+            corpo.appendChild(criarBotao("Abrir na carteira", () => abrirCarteiraDaLinha(it.dia)))
         } else {
             const n = Number(it.qtd)
             const p = document.createElement("p")
