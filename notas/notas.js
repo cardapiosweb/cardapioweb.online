@@ -764,6 +764,7 @@ async function carregarDias(reiniciar) {
     const { data, error } = await sb.from("linha_do_tempo").select("*")
         .order("dia", { ascending: false })
         .order("tipo")
+        .order("criado_em")
         .order("item_id")
         .range(ini, ini + ITENS_POR_PAGINA - 1)
 
@@ -795,39 +796,48 @@ function criarItemDia(it) {
 
     const ico = document.createElement("span")
     ico.className = "dia-ico"
-    ico.textContent = it.tipo === "lugar" ? "📍" : "📦"
+    ico.textContent = it.tipo === "lugar" ? "📍" : it.tipo === "nota" ? "📝" : "📦"
     linha.appendChild(ico)
 
     const corpo = document.createElement("div")
     corpo.className = "dia-corpo"
 
-    const titulo = document.createElement("strong")
-    titulo.textContent = it.titulo
-    corpo.appendChild(titulo)
+    if (it.tipo === "nota") {
+        const texto = document.createElement("p")
+        texto.className = "nota-texto"
+        texto.textContent = it.detalhe
+        corpo.appendChild(texto)
+        corpo.appendChild(criarBotao("Editar", () => abrirModalNota(it)))
+        corpo.appendChild(criarBotao("Apagar", () => apagarNota(it)))
+    } else {
+        const titulo = document.createElement("strong")
+        titulo.textContent = it.titulo
+        corpo.appendChild(titulo)
 
-    if (it.tipo === "lugar") {
-        if (it.detalhe) {
+        if (it.tipo === "lugar") {
+            if (it.detalhe) {
+                const p = document.createElement("p")
+                p.className = "meta"
+                p.textContent = it.detalhe
+                corpo.appendChild(p)
+            }
+            if (it.link && /^https?:\/\//i.test(it.link)) {
+                const a = document.createElement("a")
+                a.href = it.link
+                a.target = "_blank"
+                a.rel = "noopener noreferrer"
+                a.textContent = "Abrir no mapa"
+                corpo.appendChild(a)
+            }
+        } else {
+            const n = Number(it.qtd)
             const p = document.createElement("p")
             p.className = "meta"
-            p.textContent = it.detalhe
+            p.textContent = n + (n === 1 ? " caixinha marcada: " : " caixinhas marcadas: ")
+                + formatarReais(Number(it.valor_centavos))
             corpo.appendChild(p)
+            corpo.appendChild(criarBotao("Abrir meta", () => abrirMetaDaLinha(it.meta_id)))
         }
-        if (it.link && /^https?:\/\//i.test(it.link)) {
-            const a = document.createElement("a")
-            a.href = it.link
-            a.target = "_blank"
-            a.rel = "noopener noreferrer"
-            a.textContent = "Abrir no mapa"
-            corpo.appendChild(a)
-        }
-    } else {
-        const n = Number(it.qtd)
-        const p = document.createElement("p")
-        p.className = "meta"
-        p.textContent = n + (n === 1 ? " caixinha marcada: " : " caixinhas marcadas: ")
-            + formatarReais(Number(it.valor_centavos))
-        corpo.appendChild(p)
-        corpo.appendChild(criarBotao("Abrir meta", () => abrirMetaDaLinha(it.meta_id)))
     }
 
     linha.appendChild(corpo)
@@ -863,3 +873,61 @@ function renderDias() {
 }
 
 $("btn-mais-dias").addEventListener("click", () => carregarDias(false))
+
+
+// ============================================================
+// NOTAS
+// ============================================================
+let notaEditando = null // id da nota em edição, ou null para nota nova
+
+function abrirModalNota(it) {
+    notaEditando = it ? it.item_id : null
+    $("form-nota").reset()
+    mostrarMsg($("nota-form-msg"), "")
+    $("nota-modal-titulo").textContent = it ? "Editar nota" : "Nova nota"
+    $("nota-dia").value = it ? it.dia : hojeISO()
+    $("nota-texto").value = it ? it.detalhe : ""
+    $("modal-nota").style.display = "flex"
+    $("nota-texto").focus()
+}
+
+function fecharModalNota() {
+    $("modal-nota").style.display = "none"
+    notaEditando = null
+}
+
+async function apagarNota(it) {
+    if (!confirm("Apagar esta nota? Essa ação não pode ser desfeita.")) return
+    const { error } = await sb.from("notas").delete().eq("id", it.item_id)
+    if (error) { mostrarMsg($("dias-msg"), "Não foi possível apagar a nota.", "erro"); return }
+    await carregarDias(true)
+}
+
+$("btn-nova-nota").addEventListener("click", () => abrirModalNota(null))
+$("nota-cancelar").addEventListener("click", fecharModalNota)
+$("modal-nota").addEventListener("click", (e) => {
+    if (e.target === $("modal-nota")) fecharModalNota()
+})
+
+$("form-nota").addEventListener("submit", async (e) => {
+    e.preventDefault()
+    const msg = $("nota-form-msg")
+    const botao = $("nota-salvar")
+
+    const dia = $("nota-dia").value
+    const texto = $("nota-texto").value.trim()
+
+    if (!dia) { mostrarMsg(msg, "Escolha o dia da nota.", "erro"); return }
+    if (!texto) { mostrarMsg(msg, "Escreva algo na nota.", "erro"); return }
+
+    botao.disabled = true
+    const { error } = notaEditando
+        ? await sb.from("notas").update({ dia, texto }).eq("id", notaEditando)
+        : await sb.from("notas").insert({ dia, texto })
+    botao.disabled = false
+
+    if (error) { mostrarMsg(msg, "Não foi possível salvar a nota. Tente de novo.", "erro"); return }
+
+    fecharModalNota()
+    await carregarDias(true)
+})

@@ -73,6 +73,9 @@
         .dia-corpo strong{display:block;font-size:15px;}
         .dia-corpo .meta{margin:2px 0 0;color:var(--suave);font-size:13px;word-break:break-word;}
         .dia-corpo a{font-size:13px;}
+        .dia-corpo button{margin:6px 6px 0 0;padding:6px 12px;border:1.5px solid var(--linha);border-radius:8px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;}
+        .nota-texto{margin:0;font-size:15px;white-space:pre-wrap;word-break:break-word;}
+        #form-nota textarea{width:100%;box-sizing:border-box;margin-bottom:12px;padding:12px;border:1.5px solid var(--linha);border-radius:10px;background:var(--card);color:var(--texto);font:inherit;resize:vertical;}
     </style>
 </head>
 <body>
@@ -171,12 +174,33 @@
         </div>
         <div class="card" id="painel-dias" style="display:none;">
             <h1>Dia a dia</h1>
-            <p class="sub">Seus lugares visitados e caixinhas marcadas, dia por dia.</p>
+            <p class="sub">Seus lugares visitados, caixinhas marcadas e notas, dia por dia.</p>
+            <button type="button" class="btn btn-auto" id="btn-nova-nota">+ Nova nota</button>
             <p class="msg" id="dias-msg" role="status"></p>
             <div id="dias-lista"></div>
             <button type="button" class="btn btn-sec btn-auto" id="btn-mais-dias" style="display:none;margin-top:14px;">Carregar mais</button>
         </div>
     </section>
+
+    <!-- Modal: nota -->
+    <div class="modal" id="modal-nota" style="display:none;">
+        <div class="modal-box">
+            <h2 id="nota-modal-titulo">Nova nota</h2>
+            <form id="form-nota" novalidate>
+                <label for="nota-dia">Dia</label>
+                <input type="date" id="nota-dia" />
+
+                <label for="nota-texto">Nota</label>
+                <textarea id="nota-texto" rows="5" maxlength="2000" placeholder="O que aconteceu?"></textarea>
+
+                <p class="msg" id="nota-form-msg" role="status"></p>
+                <div class="modal-acoes">
+                    <button type="button" class="btn btn-sec" id="nota-cancelar" style="margin-bottom:0;">Cancelar</button>
+                    <button type="submit" class="btn" id="nota-salvar">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- Modal: nova meta -->
     <div class="modal" id="modal-meta" style="display:none;">
