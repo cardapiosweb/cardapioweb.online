@@ -4,8 +4,10 @@ const SUPABASE_URL = process.env.SUPABASE_URL
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
 
 const DOMINIO_PLATAFORMA = "cardapiosweb.online"
-// ⚠ CONFIRME estes dois nomes com o upload de logo do admin-loja.html ("Dados da loja")
-const LOGO_BUCKET = "logos"
+// Logo vai pro mesmo bucket "midia" do resto (prefixo {lojaId}/), que o
+// apagar-loja.js já limpa. ⚠ CONFIRME LOGO_COLUNA com o upload de logo do
+// admin-loja.html ("Dados da loja").
+const LOGO_BUCKET = "midia"
 const LOGO_COLUNA = "logo_url"
 
 function limparTextos(t) {
