@@ -23,6 +23,7 @@ window.ABAS_ADMIN_DEFINICAO = [
     { id: "produtos", label: "Produtos", icone: "fa-utensils", posicao: "nav", requer: null },
     { id: "agendamentos", label: "Agendamentos", icone: "fa-calendar-check", posicao: "nav", requerModulo: "agendamento" },
     { id: "locacoes", label: "Locações", icone: "fa-dolly", posicao: "nav", requerModulo: "locacao" },
+    { id: "cadastros", label: "Cadastros", icone: "fa-table-list", posicao: "nav", requerModulo: "cadastros" },
     { id: "historico-mesa", label: "Histórico Mesa", icone: "fa-receipt", posicao: "menu", requer: "usaMesa" },
     { id: "dashboard", label: "Dashboard", icone: "fa-gauge", posicao: "menu", requer: null },
     { id: "loja", label: "Dados da loja", icone: "fa-store", posicao: "menu", requer: null },
@@ -50,6 +51,7 @@ window.MODULOS_WIZARD = [
     { checkboxId: "nl-modulo-agendamento", rotulo: "Agendamentos", desc: "Aba no admin pra controlar horários marcados.", nichos: ["agendamento"], nichosEdicao: ["catalogo", "agendamento", "hospedagem"], recomendadoEm: ["agendamento"], modulosAtivos: ["agendamento"] },
     { checkboxId: "nl-modulo-agendamento-self", rotulo: "Cliente agenda sozinho", desc: "O cliente escolhe o horário direto pelo site, sem precisar chamar no WhatsApp.", nichos: ["agendamento"], recomendadoEm: [], modulosAtivos: ["agendamento_self_service"] },
     { checkboxId: "nl-modulo-locacao", rotulo: "Locações", desc: "Aba no admin pra controlar aluguel de itens (ex: equipamento, roupa de festa).", nichos: ["catalogo", "agendamento", "hospedagem"], nichosEdicao: ["catalogo", "agendamento", "hospedagem"], recomendadoEm: [], modulosAtivos: ["locacao"] },
+    { checkboxId: "nl-modulo-cadastros", rotulo: "Cadastros personalizados", desc: "Aba no admin com listas e formulários configurados pela plataforma (ex: estoque, endereços).", nichos: ["catalogo", "agendamento", "hospedagem"], nichosEdicao: ["catalogo", "agendamento", "hospedagem"], recomendadoEm: [], modulosAtivos: ["cadastros"] },
 ]
 
 
@@ -80,6 +82,7 @@ window.montarModoEModulos = function (nicho, estaMarcado, campoNichos) {
         catalogo: false, pedido_carrinho: false, mesa: false, encomenda: false,
         agendamento: false, agendamento_self_service: false,
         locacao: false, locacao_self_service: false,
+        cadastros: false,
         ...base.modulosAtivos
     }
 
