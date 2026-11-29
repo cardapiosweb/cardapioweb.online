@@ -31,23 +31,10 @@ function gerarTextosPadrao(tema) {
     return tema.textosPadrao || window.TEMAS.generico.textosPadrao
 }
 
-const ABAS_ADMIN_PADRAO = [
-    { id: "garcom", label: "Garçom", icone: "fa-bell-concierge", posicao: "nav", requer: "usaMesa", bolinha: "bolinha-garcom" },
-    { id: "mesas", label: "Mesas", icone: "fa-chair", posicao: "nav", requer: "usaMesa", bolinha: "bolinha-mesas" },
-    { id: "historico-delivery", label: "Delivery", icone: "fa-motorcycle", posicao: "nav", requer: "usaDelivery", bolinha: "bolinha-historico-delivery" },
-    { id: "encomendas", label: "Encomendas", icone: "fa-cake-candles", posicao: "nav", requer: "usaEncomenda" },
-    { id: "produtos", label: "Produtos", icone: "fa-utensils", posicao: "nav", requer: null },
-    // Módulos multi-nicho: gated por modulosAtivos (config-loja.js:
-    // MODULOS_ATIVOS), não por MODO_LOJA — por isso usam "requerModulo"
-    // em vez de "requer". Placeholder por enquanto: as seções
-    // #secao-agendamentos / #secao-locacoes ainda não existem no HTML
-    // (ver admin-loja.html) — entram quando o CRUD dessas abas for feito.
-    { id: "agendamentos", label: "Agendamentos", icone: "fa-calendar-check", posicao: "nav", requerModulo: "agendamento" },
-    { id: "locacoes", label: "Locações", icone: "fa-dolly", posicao: "nav", requerModulo: "locacao" },
-    { id: "historico-mesa", label: "Histórico Mesa", icone: "fa-receipt", posicao: "menu", requer: "usaMesa" },
-    { id: "dashboard", label: "Dashboard", icone: "fa-gauge", posicao: "menu", requer: null },
-    { id: "loja", label: "Dados da loja", icone: "fa-store", posicao: "menu", requer: null },
-]
+// A lista de abas vive em modulos.js (fonte única, compartilhada com o
+// admin.html). Os sites públicos não carregam esse arquivo e nem
+// precisam: eles não usam abas, então caem na lista vazia sem problema.
+const ABAS_ADMIN_PADRAO = window.ABAS_ADMIN_DEFINICAO || []
 
 // ------------------------------------------------------------
 // Lê um campo aceitando tanto o nome em camelCase (formato que o

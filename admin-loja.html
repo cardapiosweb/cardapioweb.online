@@ -17,6 +17,7 @@
      use as mesmas cores/fontes do site do cliente. -->
 <link id="fontes-tema" rel="stylesheet" href="" />
 <script src="./temas.js"></script>
+<script src="./modulos.js"></script>
 <script src="./config-loja.js"></script>
 
 <style>
@@ -177,11 +178,9 @@
 
     @media(max-width:600px){
         header.topo{padding:12px 14px;}
-        header.topo h1{font-size:16px;}
         main{padding:14px;padding-bottom:calc(90px + env(safe-area-inset-bottom));}
         .card{padding:16px;}
         .campo input, .campo select, .campo textarea{font-size:16px;} /* evita zoom automático no iOS */
-        .aba-btn{font-size:13px;padding:9px 13px;}
         .item-opcao input.item-opcao-nome,
         .item-opcao input.item-opcao-preco,
         .grupo-opcao-linha2 .campo input,
@@ -1223,7 +1222,7 @@ function produtoEstaEsgotado(produto) {
 // MONTAGEM DAS ABAS (config-loja.js: ABAS_ADMIN + MODO_LOJA)
 // Gera a barra inferior e o menu (⋮) em tempo real a partir de
 // ABAS_ADMIN — ordem, posição (nav/menu) e visibilidade por loja
-// ficam só no config-loja.js, sem precisar editar este arquivo.
+// ficam só em modulos.js (ou no abas_admin da loja), sem precisar editar este arquivo.
 // ============================================================
 function renderizarAbasAdmin() {
     const config = window.MODO_LOJA || {}
@@ -1268,10 +1267,17 @@ function renderizarAbasAdmin() {
         }
     })
 
-    document.querySelectorAll(".nav-item[data-aba], .menu-item[data-aba], .acesso-rapido-item[data-aba]").forEach(btn => {
+    document.querySelectorAll(".nav-item[data-aba], .menu-item[data-aba]").forEach(btn => {
         btn.addEventListener("click", () => irParaAba(btn.dataset.aba))
     })
 }
+
+// Os atalhos da aba Início são fixos no HTML (não são recriados a cada
+// renderizarAbasAdmin), então o clique deles é ligado uma única vez aqui —
+// ligar dentro de renderizarAbasAdmin duplicava o listener a cada chamada.
+document.querySelectorAll(".acesso-rapido-item[data-aba]").forEach(btn => {
+    btn.addEventListener("click", () => irParaAba(btn.dataset.aba))
+})
 
 renderizarAbasAdmin()
 
@@ -3463,7 +3469,7 @@ async function carregarModoGarcom() {
     if (!numeroMesas || numeroMesas < 1) {
         msg.innerHTML = ""
         grid.className = "" // sem numero_mesas, a mensagem não deve ficar espremida pelo grid
-        grid.innerHTML = `<p class="garcom-sem-config">Configure o número de mesas em <a onclick="document.querySelector('.aba-btn[data-aba=loja]').click()">Dados da loja</a> pra usar o Modo Garçom.</p>`
+        grid.innerHTML = `<p class="garcom-sem-config">Configure o número de mesas em <a onclick="irParaAba('loja')">Dados da loja</a> pra usar o Modo Garçom.</p>`
         return
     }
 
@@ -4863,80 +4869,32 @@ async function cancelarLocacao(id) {
 }
 
 // ============================================================
-// ARRASTAR AS ABAS COM O DEDO/MOUSE
-// ============================================================
-;(function(){
-    const abas = document.querySelector(".abas")
-    if (!abas) return
-    let arrastando = false
-    let posInicialX = 0
-    let scrollInicial = 0
-    let moveu = false
-
-    function inicio(x) {
-        arrastando = true
-        moveu = false
-        posInicialX = x
-        scrollInicial = abas.scrollLeft
-    }
-
-    function mover(x, evento) {
-        if (!arrastando) return
-        const delta = x - posInicialX
-        if (Math.abs(delta) > 5 && !moveu) {
-            moveu = true
-            abas.classList.add("arrastando")
-        }
-        if (moveu) {
-            if (evento) evento.preventDefault()
-            abas.scrollLeft = scrollInicial - delta
-        }
-    }
-
-    function parar() {
-        arrastando = false
-        abas.classList.remove("arrastando")
-    }
-
-    // --- Touch (celular) ---
-    abas.addEventListener("touchstart", (e) => {
-        inicio(e.touches[0].clientX)
-    }, { passive: true })
-
-    abas.addEventListener("touchmove", (e) => {
-        mover(e.touches[0].clientX, e)
-    }, { passive: false })
-
-    abas.addEventListener("touchend", parar)
-    abas.addEventListener("touchcancel", parar)
-
-    // --- Mouse (computador) ---
-    abas.addEventListener("mousedown", (e) => {
-        inicio(e.clientX)
-    })
-    abas.addEventListener("mousemove", (e) => {
-        mover(e.clientX, e)
-    })
-    document.addEventListener("mouseup", parar)
-    abas.addEventListener("mouseleave", parar)
-
-    // impede que o clique troque de aba logo depois de um arraste
-    abas.addEventListener("click", (e) => {
-        if (moveu) { e.stopPropagation(); e.preventDefault() }
-    }, true)
-})()
-
-// ============================================================
 // TROCAR DE ABA ARRASTANDO NO CORPO DA PÁGINA (SWIPE)
 // ============================================================
 ;(function(){
-    // Deriva a ordem do swipe do mesmo ABAS_ADMIN usado pra montar a
-    // nav/menu — reordenar lá já reordena o swipe também, sem precisar
-    // editar essa lista à parte.
-    const config = window.MODO_LOJA || {}
-    const ordemAbas = ["inicio", ...(window.ABAS_ADMIN || [])
-        .filter(a => !a.requer || config[a.requer] !== false)
-        .map(a => a.id)]
+    // A ordem do swipe é a mesma da barra inferior (Início + abas com
+    // posicao "nav" de ABAS_ADMIN), já filtrada por MODO_LOJA e
+    // MODULOS_ATIVOS. É calculada a cada gesto, e não uma vez só, porque
+    // ABAS_ADMIN só existe depois do login (aplicarConfiguracaoDaLoja).
+    function ordemAbasSwipe() {
+        const config = window.MODO_LOJA || {}
+        const modulos = window.MODULOS_ATIVOS || {}
+        return ["inicio", ...(window.ABAS_ADMIN || [])
+            .filter(a => a.posicao !== "menu")
+            .filter(a => !a.requer || config[a.requer] !== false)
+            .filter(a => !a.requerModulo || modulos[a.requerModulo] === true)
+            .map(a => a.id)]
+    }
+
+    // Telas que cobrem o painel: um gesto feito por cima delas não pode
+    // trocar a aba que está por trás.
+    function algumOverlayAberto() {
+        const comClasseAberto = ["modal-produto", "menu-lateral", "painel-notif"]
+        const comDisplayFlex = ["modal-garcom", "modal-detalhes-mesa", "modal-agendamento", "modal-locacao", "modal-garcom-iframe"]
+        return comClasseAberto.some(id => document.getElementById(id).classList.contains("aberto"))
+            || comDisplayFlex.some(id => document.getElementById(id).style.display === "flex")
+    }
+
     let inicioX = 0, inicioY = 0, rastreando = false
     let paginaFicouEscondida = false // detecta se o app foi pro 2º plano (ex: seletor de arquivo abriu)
 
@@ -4951,9 +4909,9 @@ async function cancelarLocacao(id) {
 
     document.addEventListener("touchstart", (e) => {
         if (e.touches.length !== 1) return
-        if (document.getElementById("modal-produto").classList.contains("aberto")) return
-        // ignora toques que começam no cabeçalho ou na barra de abas
-        if (e.target.closest("header.topo") || e.target.closest(".abas")) return
+        if (algumOverlayAberto()) return
+        // ignora toques que começam no cabeçalho, na barra inferior ou num campo de digitação
+        if (e.target.closest("header.topo") || e.target.closest(".nav-inferior") || e.target.closest("input, textarea, select")) return
         inicioX = e.touches[0].clientX
         inicioY = e.touches[0].clientY
         rastreando = true
@@ -4976,16 +4934,18 @@ async function cancelarLocacao(id) {
 
         if (Math.abs(deltaX) < 60 || Math.abs(deltaX) < Math.abs(deltaY)) return
 
-        const abaAtivaBtn = document.querySelector(".aba-btn.ativa")
-        if (!abaAtivaBtn) return
-        const indiceAtual = ordemAbas.indexOf(abaAtivaBtn.dataset.aba)
-        if (indiceAtual === -1) return
+        // A aba atual vem da seção visível (e não do botão da barra), pra
+        // funcionar também quando a aba aberta é uma do menu lateral.
+        const secaoAtiva = document.querySelector(".painel-secao.ativa")
+        if (!secaoAtiva) return
+        const ordemAbas = ordemAbasSwipe()
+        const indiceAtual = ordemAbas.indexOf(secaoAtiva.id.replace("secao-", ""))
+        if (indiceAtual === -1) return // aba do menu (ex: Dashboard) não participa do swipe
 
         const proximoIndice = deltaX < 0 ? indiceAtual + 1 : indiceAtual - 1
         if (proximoIndice < 0 || proximoIndice >= ordemAbas.length) return
 
-        const novoBtn = document.querySelector(`.aba-btn[data-aba="${ordemAbas[proximoIndice]}"]`)
-        if (novoBtn) novoBtn.click()
+        irParaAba(ordemAbas[proximoIndice])
     })
 })()
 

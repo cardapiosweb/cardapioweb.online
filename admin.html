@@ -38,6 +38,7 @@
 <link rel="icon" type="image/png" href="https://img.icons8.com/?size=100&id=kLBoypExtqUZ&format=png&color=000000">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./temas.js"></script>
+<script src="./modulos.js"></script>
 
 <!-- ============================================================
      ROTEADOR POR HOSTNAME (parte 1/2) — ver index.html pra explicação
@@ -489,40 +490,7 @@ animation: girar-carregamento-loja-admin 0.8s linear infinite;
 <h3 class="wizard-passo-titulo">Módulos</h3>
 <p class="wizard-passo-sub">Ative o que essa loja vai usar. O mais comum nesse tipo de negócio já vem marcado.</p>
 
-<label class="wizard-modulo-card" data-nichos="catalogo">
-<input type="checkbox" id="nl-modo-delivery" />
-<div><div class="titulo">Delivery <span class="wizard-modulo-tag recomendado">Recomendado</span></div><div class="desc">Cliente pede e recebe em casa.</div></div>
-</label>
-
-<label class="wizard-modulo-card" data-nichos="catalogo">
-<input type="checkbox" id="nl-modo-retirada" />
-<div><div class="titulo">Retirada <span class="wizard-modulo-tag recomendado">Recomendado</span></div><div class="desc">Cliente busca o pedido no balcão.</div></div>
-</label>
-
-<label class="wizard-modulo-card" data-nichos="catalogo">
-<input type="checkbox" id="nl-modo-mesa" />
-<div><div class="titulo">Mesa <span class="wizard-modulo-tag opcional">Opcional</span></div><div class="desc">Atendimento com QR Code na mesa (modo garçom).</div></div>
-</label>
-
-<label class="wizard-modulo-card" data-nichos="catalogo">
-<input type="checkbox" id="nl-modo-encomenda" />
-<div><div class="titulo">Encomenda <span class="wizard-modulo-tag opcional">Opcional</span></div><div class="desc">Pedidos programados com antecedência (ex: bolos, festas).</div></div>
-</label>
-
-<label class="wizard-modulo-card" data-nichos="agendamento">
-<input type="checkbox" id="nl-modulo-agendamento" />
-<div><div class="titulo">Agendamentos <span class="wizard-modulo-tag recomendado">Recomendado</span></div><div class="desc">Aba no admin pra controlar horários marcados.</div></div>
-</label>
-
-<label class="wizard-modulo-card" data-nichos="agendamento">
-<input type="checkbox" id="nl-modulo-agendamento-self" />
-<div><div class="titulo">Cliente agenda sozinho <span class="wizard-modulo-tag opcional">Opcional</span></div><div class="desc">O cliente escolhe o horário direto pelo site, sem precisar chamar no WhatsApp.</div></div>
-</label>
-
-<label class="wizard-modulo-card" data-nichos="catalogo,agendamento,hospedagem">
-<input type="checkbox" id="nl-modulo-locacao" />
-<div><div class="titulo">Locações <span class="wizard-modulo-tag opcional">Opcional</span></div><div class="desc">Aba no admin pra controlar aluguel de itens (ex: equipamento, roupa de festa).</div></div>
-</label>
+<div id="wizard-modulos-lista"></div>
 
 <p class="domino-preview" id="wizard-hospedagem-nota" style="display:none;">Nesse tipo de negócio, o pedido é sempre entregue direto pro número do quarto — não tem delivery, retirada, mesa ou encomenda pra configurar.</p>
 </div>
@@ -980,22 +948,12 @@ item.modal.classList.remove("aberto")
 if (item.aoFechar) item.aoFechar()
 })
 
-// Mesma lista de config-loja.js — cópia só pro admin.html saber quais
-// abas existem de verdade no admin-loja.html (cada uma tem uma
-// <section id="secao-{id}"> fixa lá). Nunca gera um id novo aqui, pra
-// não criar uma aba "fantasma" que quebra ao clicar.
-const ABAS_ADMIN_PADRAO_COPIA = [
-{ id: "garcom", label: "Garçom", icone: "fa-bell-concierge", posicao: "nav", requer: "usaMesa", bolinha: "bolinha-garcom" },
-{ id: "mesas", label: "Mesas", icone: "fa-chair", posicao: "nav", requer: "usaMesa", bolinha: "bolinha-mesas" },
-{ id: "historico-delivery", label: "Delivery", icone: "fa-motorcycle", posicao: "nav", requer: "usaDelivery", bolinha: "bolinha-historico-delivery" },
-{ id: "encomendas", label: "Encomendas", icone: "fa-cake-candles", posicao: "nav", requer: "usaEncomenda" },
-{ id: "produtos", label: "Produtos", icone: "fa-utensils", posicao: "nav", requer: null },
-{ id: "agendamentos", label: "Agendamentos", icone: "fa-calendar-check", posicao: "nav", requerModulo: "agendamento" },
-{ id: "locacoes", label: "Locações", icone: "fa-dolly", posicao: "nav", requerModulo: "locacao" },
-{ id: "historico-mesa", label: "Histórico Mesa", icone: "fa-receipt", posicao: "menu", requer: "usaMesa" },
-{ id: "dashboard", label: "Dashboard", icone: "fa-gauge", posicao: "menu", requer: null },
-{ id: "loja", label: "Dados da loja", icone: "fa-store", posicao: "menu", requer: null }
-]
+// A lista de abas vem de modulos.js (mesma fonte do config-loja.js).
+// O admin.html só usa pra saber quais abas existem de verdade no
+// admin-loja.html (cada uma tem uma <section id="secao-{id}"> fixa lá).
+// Nunca gera um id novo aqui, pra não criar uma aba "fantasma" que
+// quebra ao clicar.
+const ABAS_ADMIN_PADRAO_COPIA = window.ABAS_ADMIN_DEFINICAO || []
 
 let abasEditandoAtual = []
 let arrastandoIndiceAba = null
@@ -2151,30 +2109,52 @@ btn.classList.toggle("selecionado", btn.dataset.categoria === categoriaId)
 document.getElementById("nl-nicho").value = categoria.nicho
 
 const aviso = document.getElementById("nl-nicho-aviso")
-document.getElementById("nl-modo-delivery").checked = false
-document.getElementById("nl-modo-retirada").checked = false
-document.getElementById("nl-modo-mesa").checked = false
-document.getElementById("nl-modo-encomenda").checked = false
-document.getElementById("nl-modulo-agendamento").checked = false
-document.getElementById("nl-modulo-agendamento-self").checked = false
-document.getElementById("nl-modulo-locacao").checked = false
 
 if (categoria.nicho === "agendamento") {
 aviso.textContent = 'Esse tipo de negócio usa um site diferente (sem carrinho) — não tem delivery, retirada, mesa ou encomenda.'
 aviso.style.display = "block"
-document.getElementById("nl-modulo-agendamento").checked = true
 } else if (categoria.nicho === "hospedagem") {
 aviso.textContent = 'Esse tipo de negócio mantém o carrinho normal, mas troca entrega por endereço pela entrega pro número do quarto.'
 aviso.style.display = "block"
 } else {
 aviso.style.display = "none"
-document.getElementById("nl-modo-delivery").checked = true
-document.getElementById("nl-modo-retirada").checked = true
 }
 
+aplicarModulosRecomendados(categoria.nicho)
 configurarPasso4(categoria.nicho)
 renderizarGradeTemas(categoria.nicho, categoriaId)
 }
+
+// Monta os cartões do passo 4 a partir de window.MODULOS_WIZARD (modulos.js).
+// Mantém a classe .wizard-modulo-card e o data-nichos, que o
+// configurarPasso4 usa pra mostrar/esconder cada cartão por nicho.
+function renderizarModulosWizard() {
+const lista = document.getElementById("wizard-modulos-lista")
+if (!lista) return
+lista.innerHTML = (window.MODULOS_WIZARD || []).map(m => `
+<label class="wizard-modulo-card" data-nichos="${m.nichos.join(",")}">
+<input type="checkbox" id="${m.checkboxId}" />
+<div><div class="titulo">${escaparHtml(m.rotulo)} <span class="wizard-modulo-tag opcional" id="tag-${m.checkboxId}">Opcional</span></div><div class="desc">${escaparHtml(m.desc)}</div></div>
+</label>
+`).join("")
+}
+
+// Marca os módulos recomendados do nicho (e só eles) e ajusta a etiqueta
+// "Recomendado/Opcional" de cada cartão.
+function aplicarModulosRecomendados(nicho) {
+;(window.MODULOS_WIZARD || []).forEach(m => {
+const recomendado = m.recomendadoEm.includes(nicho)
+const checkbox = document.getElementById(m.checkboxId)
+if (checkbox) checkbox.checked = recomendado
+const tag = document.getElementById(`tag-${m.checkboxId}`)
+if (tag) {
+tag.className = "wizard-modulo-tag " + (recomendado ? "recomendado" : "opcional")
+tag.textContent = recomendado ? "Recomendado" : "Opcional"
+}
+})
+}
+
+renderizarModulosWizard()
 
 function configurarPasso4(nicho) {
 document.querySelectorAll(".wizard-modulo-card").forEach(card => {
@@ -2263,14 +2243,9 @@ function renderizarRevisaoWizard() {
 const temas = window.TEMAS || {}
 const temaAtual = temas[document.getElementById("nl-tema").value] || {}
 const categoria = WIZARD_CATEGORIAS.find(c => c.id === categoriaSelecionadaId)
-const modulosLigados = []
-if (document.getElementById("nl-modo-delivery").checked) modulosLigados.push("Delivery")
-if (document.getElementById("nl-modo-retirada").checked) modulosLigados.push("Retirada")
-if (document.getElementById("nl-modo-mesa").checked) modulosLigados.push("Mesa")
-if (document.getElementById("nl-modo-encomenda").checked) modulosLigados.push("Encomenda")
-if (document.getElementById("nl-modulo-agendamento").checked) modulosLigados.push("Agendamentos")
-if (document.getElementById("nl-modulo-agendamento-self").checked) modulosLigados.push("Cliente agenda sozinho")
-if (document.getElementById("nl-modulo-locacao").checked) modulosLigados.push("Locações")
+const modulosLigados = (window.MODULOS_WIZARD || [])
+.filter(m => document.getElementById(m.checkboxId).checked)
+.map(m => m.rotulo)
 
 document.getElementById("wizard-revisao").innerHTML = `
 <div class="wizard-revisao-secao">
@@ -2408,13 +2383,7 @@ document.getElementById("nl-nicho").value = "catalogo"
 document.getElementById("nl-nicho-aviso").style.display = "none"
 renderizarCartoesCategoria()
 
-document.getElementById("nl-modo-delivery").checked = true
-document.getElementById("nl-modo-retirada").checked = true
-document.getElementById("nl-modo-mesa").checked = false
-document.getElementById("nl-modo-encomenda").checked = false
-document.getElementById("nl-modulo-agendamento").checked = false
-document.getElementById("nl-modulo-agendamento-self").checked = false
-document.getElementById("nl-modulo-locacao").checked = false
+aplicarModulosRecomendados("catalogo")
 configurarPasso4("catalogo")
 
 document.getElementById("nl-usar-cor-personalizada").checked = false
@@ -2457,40 +2426,12 @@ const btn = document.getElementById("btn-salvar-nova-loja")
 btn.disabled = true
 btn.textContent = "Criando..."
 
-const nichoSelecionadoNovaLoja = document.getElementById("nl-nicho").value
-const ehNichoAgendamentoNovaLoja = nichoSelecionadoNovaLoja === "agendamento"
-const ehNichoHospedagemNovaLoja = nichoSelecionadoNovaLoja === "hospedagem"
+const nicho = document.getElementById("nl-nicho").value
 
-const modoLoja = ehNichoAgendamentoNovaLoja
-? { permiteDelivery: false, usaDelivery: false, permiteRetirada: false, usaMesa: false, usaEncomenda: false }
-: ehNichoHospedagemNovaLoja
-? { permiteDelivery: false, usaDelivery: false, permiteRetirada: false, usaMesa: false, usaEncomenda: false, usaQuarto: true }
-: {
-permiteDelivery: document.getElementById("nl-modo-delivery").checked,
-usaDelivery: document.getElementById("nl-modo-delivery").checked,
-permiteRetirada: document.getElementById("nl-modo-retirada").checked,
-usaMesa: document.getElementById("nl-modo-mesa").checked,
-usaEncomenda: document.getElementById("nl-modo-encomenda").checked
-}
-
-const nicho = nichoSelecionadoNovaLoja
-const ehNichoAgendamento = ehNichoAgendamentoNovaLoja
-
-const modulosAtivos = {
-catalogo: nicho === "catalogo" || nicho === "hospedagem",
-pedido_carrinho: nicho === "catalogo" || nicho === "hospedagem",
-mesa: (ehNichoAgendamento || ehNichoHospedagemNovaLoja) ? false : document.getElementById("nl-modo-mesa").checked,
-encomenda: (ehNichoAgendamento || ehNichoHospedagemNovaLoja) ? false : document.getElementById("nl-modo-encomenda").checked,
-agendamento: document.getElementById("nl-modulo-agendamento").checked,
-// Só marca self_service quando de fato tem onde ter efeito
-// (a própria checagem de nicho já garante isso, mas o "&&" reforça
-// mesmo se algum dia o checkbox escapar do estado escondido).
-agendamento_self_service: ehNichoAgendamento && document.getElementById("nl-modulo-agendamento-self").checked,
-locacao: document.getElementById("nl-modulo-locacao").checked,
-// Pendente: sem front-end de self-service de locação ainda — sempre
-// false até esse trabalho existir (ver comentário no HTML).
-locacao_self_service: false
-}
+// modoLoja e modulosAtivos vêm do manifesto (modulos.js): o nicho define a
+// base e cada módulo marcado liga as flags dele. Módulos que não pertencem
+// ao nicho escolhido são ignorados, mesmo que o checkbox tenha sobrado marcado.
+const { modoLoja, modulosAtivos } = window.montarModoEModulos(nicho, m => document.getElementById(m.checkboxId).checked)
 
 const { data: { session } } = await sb.auth.getSession()
 
