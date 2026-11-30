@@ -2,143 +2,263 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
     <title>Notas</title>
     <link rel="icon" type="image/png" href="https://img.icons8.com/?size=100&id=BDnvEWNeH75f&format=png&color=000000">
     <style>
-        :root{--bg:#f6f5f2;--card:#ffffff;--texto:#1f1d1a;--suave:#6b665e;--linha:#ddd8cf;--acento:#2f6f5e;--acento-texto:#ffffff;--erro:#b23a2e;--ok:#2f6f5e;}
-        @media (prefers-color-scheme: dark){
-            :root{--bg:#161513;--card:#201f1c;--texto:#f1eee8;--suave:#a39e94;--linha:#37342f;--acento:#5fb59d;--acento-texto:#10231d;--erro:#e5857a;--ok:#5fb59d;}
+        /* ============ Tokens ============ */
+        :root{
+            --bg:#f6f5f2;--card:#ffffff;--texto:#1f1d1a;--suave:#6b665e;--linha:#e3dfd6;
+            --acento:#2f6f5e;--acento-texto:#ffffff;--acento-suave:#e5f0ec;
+            --erro:#b23a2e;--ok:#2f6f5e;
+            --anel:rgba(47,111,94,.28);
+            --nav-bg:rgba(255,255,255,.92);
+            --sombra:0 1px 2px rgba(20,18,14,.06),0 6px 18px rgba(20,18,14,.06);
+            --r-sm:10px;--r-md:14px;--r-lg:20px;
+            --nav-h:64px;
+            --seguro-baixo:env(safe-area-inset-bottom,0px);
+            --seguro-topo:env(safe-area-inset-top,0px);
+            --ease:cubic-bezier(.2,.8,.2,1);
+            --n-amarelo:#fff4c2;--n-verde:#d9f2df;--n-azul:#d8e8fb;--n-rosa:#fbdcea;--n-texto:#222222;
         }
-        *{box-sizing:border-box;}
-        body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--bg);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
-        .tela{display:none;width:100%;max-width:400px;}
-        .tela.ativa{display:block;}
-        .card{background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:24px;}
-        h1{margin:0 0 4px;font-size:24px;}
-        .sub{margin:0 0 20px;color:var(--suave);font-size:14px;line-height:1.4;}
-        .abas{display:flex;gap:4px;margin-bottom:18px;background:var(--bg);border-radius:10px;padding:4px;}
-        .abas button{flex:1;padding:9px;border:0;border-radius:8px;background:transparent;color:var(--suave);font-size:14px;font-weight:600;cursor:pointer;}
+        @media (prefers-color-scheme: dark){
+            :root{
+                --bg:#141311;--card:#1e1d1a;--texto:#f1eee8;--suave:#a39e94;--linha:#34312c;
+                --acento:#5fb59d;--acento-texto:#10231d;--acento-suave:#1f3029;
+                --erro:#e5857a;--ok:#5fb59d;
+                --anel:rgba(95,181,157,.32);
+                --nav-bg:rgba(30,29,26,.92);
+                --sombra:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35);
+                --n-amarelo:#4a4320;--n-verde:#1f3d2a;--n-azul:#1f3550;--n-rosa:#4a2538;--n-texto:#f1eee8;
+            }
+        }
+
+        /* ============ Base ============ */
+        *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+        html{-webkit-text-size-adjust:100%;}
+        body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4;-webkit-font-smoothing:antialiased;}
+        button{font-family:inherit;touch-action:manipulation;}
+        h1{margin:0 0 4px;font-size:22px;letter-spacing:-.01em;}
+        .sub{margin:0 0 16px;color:var(--suave);font-size:14px;line-height:1.45;}
+
+        /* Telas */
+        .tela{display:none;width:100%;max-width:420px;margin:0 auto;padding:16px;}
+        .tela.ativa{display:block;animation:fade .25s ease-out;}
+        .tela-centro.ativa{display:flex;flex-direction:column;justify-content:center;min-height:100vh;min-height:100dvh;}
+        .tela.larga{max-width:640px;padding:calc(10px + var(--seguro-topo)) 14px calc(var(--nav-h) + var(--seguro-baixo) + 96px);}
+        .spinner{width:28px;height:28px;margin:0 auto 12px;border:3px solid var(--linha);border-top-color:var(--acento);border-radius:50%;animation:gira .8s linear infinite;}
+
+        /* Cartões */
+        .card{background:var(--card);border:1px solid var(--linha);border-radius:var(--r-lg);padding:20px;box-shadow:var(--sombra);}
+        .painel{padding:16px;border-radius:var(--r-md);animation:painel-entra .26s var(--ease);}
+        @media (min-width:700px){.painel{padding:22px;border-radius:var(--r-lg);}}
+
+        /* Abas do login */
+        .abas{display:flex;gap:4px;margin-bottom:18px;background:var(--bg);border-radius:12px;padding:4px;}
+        .abas button{flex:1;min-height:42px;border:0;border-radius:9px;background:transparent;color:var(--suave);font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,color .2s;}
         .abas button.ativa{background:var(--card);color:var(--texto);box-shadow:0 1px 3px rgba(0,0,0,.12);}
+
+        /* Formulários */
         label{display:block;margin:0 0 6px;font-size:13px;font-weight:600;}
-        input{width:100%;padding:11px 12px;margin-bottom:14px;border:1.5px solid var(--linha);border-radius:9px;background:var(--bg);color:var(--texto);font-size:16px;}
-        input:focus{outline:2px solid var(--acento);outline-offset:1px;}
-        .btn{width:100%;padding:12px;border:0;border-radius:9px;background:var(--acento);color:var(--acento-texto);font-size:15px;font-weight:700;cursor:pointer;}
-        .btn:disabled{opacity:.6;cursor:default;}
-        .btn-link{margin-top:14px;width:100%;border:0;background:transparent;color:var(--suave);font-size:13px;text-decoration:underline;cursor:pointer;}
+        input,select,textarea{width:100%;min-height:48px;padding:12px 14px;margin-bottom:14px;border:1.5px solid var(--linha);border-radius:var(--r-sm);background:var(--bg);color:var(--texto);font-size:16px;font-family:inherit;transition:border-color .2s,box-shadow .2s;}
+        input[type=search]{-webkit-appearance:none;appearance:none;}
+        input[type=date],input[type=time]{min-width:0;}
+        textarea{min-height:96px;resize:vertical;}
+        input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acento);box-shadow:0 0 0 3px var(--anel);}
+        .check{display:flex;align-items:center;margin-bottom:14px;font-weight:400;}
+        .check input,input[type=checkbox]{width:20px;height:20px;min-height:0;margin:0 10px 0 0;accent-color:var(--acento);}
         .msg{min-height:20px;margin:0 0 12px;font-size:13px;line-height:1.4;}
         .msg.erro{color:var(--erro);}
         .msg.ok{color:var(--ok);}
-        .topo-app{display:flex;align-items:center;justify-content:space-between;gap:12px;}
-        #app-email{margin:0;color:var(--suave);font-size:13px;word-break:break-all;}
-        .btn-sair{padding:8px 14px;border:1.5px solid var(--linha);border-radius:9px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;}
-        .tela.larga{max-width:640px;}
-        textarea,select{width:100%;padding:11px 12px;margin-bottom:14px;border:1.5px solid var(--linha);border-radius:9px;background:var(--bg);color:var(--texto);font-size:16px;font-family:inherit;}
-        textarea{min-height:80px;resize:vertical;}
+
+        /* Botões */
+        .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;padding:0 18px;border:0;border-radius:var(--r-md);background:var(--acento);color:var(--acento-texto);font-size:15px;font-weight:700;cursor:pointer;transition:transform .12s var(--ease),opacity .2s,background .2s;}
+        .btn:active{transform:scale(.97);}
+        .btn:disabled{opacity:.55;cursor:default;}
+        .btn-auto{width:auto;}
+        .btn-sec{background:transparent;color:var(--texto);border:1.5px solid var(--linha);}
+        #btn-gps{margin-bottom:8px;}
+        .btn-link{margin-top:14px;width:100%;min-height:44px;border:0;background:transparent;color:var(--suave);font-size:13px;text-decoration:underline;cursor:pointer;}
+        .btn-sair{min-height:40px;padding:0 14px;border:1.5px solid var(--linha);border-radius:12px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;transition:transform .12s var(--ease),background .2s;}
+        .btn-sair:active{transform:scale(.96);}
+        .so-fab{display:none !important;} /* o botão flutuante (+) cria; estes ficam escondidos */
+
+        /* Topo do app */
+        .topo-app{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}
+        #app-email{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--suave);font-size:13px;}
+
+        /* ============ Barra inferior ============ */
+        .nav-app{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;max-width:640px;margin:0 auto;padding:6px 8px calc(6px + var(--seguro-baixo));background:var(--nav-bg);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);border-top:1px solid var(--linha);}
+        .nav-app button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;padding:4px 2px;border:0;border-radius:14px;background:transparent;color:var(--suave);font-size:11px;font-weight:600;cursor:pointer;transition:color .2s;}
+        .nav-app .ic{display:grid;place-items:center;width:48px;height:28px;border-radius:99px;transition:background .25s,transform .2s var(--ease);}
+        .nav-app svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+        .nav-app button:active .ic{transform:scale(.92);}
+        .nav-app button.ativa{color:var(--acento);}
+        .nav-app button.ativa .ic{background:var(--acento-suave);}
+        @media (min-width:700px){
+            .nav-app{bottom:calc(14px + var(--seguro-baixo));padding-bottom:6px;border:1px solid var(--linha);border-radius:22px;box-shadow:var(--sombra);}
+        }
+
+        /* Botão flutuante */
+        .fab{position:fixed;z-index:35;right:16px;bottom:calc(var(--nav-h) + var(--seguro-baixo) + 16px);display:grid;place-items:center;width:56px;height:56px;border:0;border-radius:18px;background:var(--acento);color:var(--acento-texto);box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer;transition:transform .15s var(--ease);animation:pop .3s var(--ease);}
+        .fab:active{transform:scale(.92);}
+        .fab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;}
+        @media (min-width:700px){.fab{right:calc(50% - 320px + 14px);bottom:calc(var(--nav-h) + var(--seguro-baixo) + 32px);}}
+        .teclado .nav-app,.teclado .fab{display:none;}
+
+        /* ============ Janelas (bottom sheet no celular) ============ */
+        .modal{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(10,9,7,.5);animation:fade .2s ease-out;overscroll-behavior:contain;}
+        .modal-box{width:100%;max-width:520px;max-height:92vh;max-height:92dvh;overflow:auto;padding:12px 18px 0;background:var(--card);border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);overscroll-behavior:contain;animation:sheet .3s var(--ease);}
+        .modal-box::before{content:"";display:block;width:40px;height:4px;margin:0 auto 14px;border-radius:99px;background:var(--linha);}
+        .modal-box h2{margin:0 0 14px;font-size:20px;}
+        .modal-box form{margin:0;}
+        .modal-acoes{position:sticky;bottom:0;display:flex;gap:8px;margin:0 -18px;padding:12px 18px calc(14px + var(--seguro-baixo));background:var(--card);border-top:1px solid var(--linha);}
+        .modal-acoes .btn{flex:1;}
+        @media (min-width:640px){
+            .modal{align-items:center;padding:16px;}
+            .modal-box{border-radius:var(--r-lg);animation:dialog .22s var(--ease);}
+            .modal-box::before{display:none;}
+            .modal-box h2{margin-top:8px;}
+        }
+
+        /* ============ Lugares ============ */
         .barra{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
-        .barra input,.barra select{flex:1;min-width:140px;width:auto;margin-bottom:0;}
-        .btn-auto{width:auto;padding:11px 16px;}
-        .btn-sec{background:transparent;color:var(--texto);border:1.5px solid var(--linha);margin-bottom:8px;}
-        .lugar{border:1px solid var(--linha);border-radius:12px;padding:14px;margin-bottom:10px;}
+        .barra input,.barra select{flex:1 1 150px;min-width:0;width:auto;margin-bottom:0;}
+        .lugar{padding:14px;margin-bottom:10px;border:1px solid var(--linha);border-radius:var(--r-md);background:var(--card);}
         .lugar h3{margin:0 0 2px;font-size:16px;}
         .lugar .meta{margin:0 0 8px;color:var(--suave);font-size:13px;line-height:1.4;white-space:pre-wrap;}
-        .etiqueta{display:inline-block;padding:2px 8px;margin-bottom:8px;border-radius:99px;border:1px solid var(--linha);font-size:12px;}
+        .etiqueta{display:inline-block;padding:2px 10px;margin-bottom:8px;border-radius:99px;background:var(--acento-suave);font-size:12px;font-weight:600;}
         .acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
-        .acoes button,.acoes a{padding:7px 12px;border:1.5px solid var(--linha);border-radius:8px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;}
-        .lugar iframe{width:100%;height:220px;border:0;border-radius:10px;margin-top:10px;}
-        .modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55);z-index:50;}
-        .modal-box{width:100%;max-width:440px;max-height:90vh;overflow:auto;padding:20px;background:var(--card);border:1px solid var(--linha);border-radius:14px;}
-        .modal-box h2{margin:0 0 14px;font-size:20px;}
-        .check{display:flex;align-items:center;margin-bottom:14px;font-weight:400;}
-        .check input{width:auto;margin:0 8px 0 0;}
-        .modal-acoes{display:flex;gap:8px;}
-        .modal-acoes .btn{flex:1;}
-        #abas-app{background:var(--card);border:1px solid var(--linha);}
-        .prog{height:12px;margin:8px 0;border-radius:99px;background:var(--bg);border:1px solid var(--linha);overflow:hidden;}
-        .prog>div{height:100%;width:0;background:var(--acento);transition:width .3s;}
-        .meta-item{padding:14px;margin-bottom:10px;border:1px solid var(--linha);border-radius:12px;cursor:pointer;}
-        .meta-item:active{background:var(--bg);}
+        .acoes button,.acoes a{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border:1.5px solid var(--linha);border-radius:10px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;transition:transform .12s var(--ease);}
+        .acoes button:active,.acoes a:active{transform:scale(.96);}
+        .lugar iframe{width:100%;height:220px;margin-top:10px;border:0;border-radius:var(--r-sm);}
+
+        /* ============ Metas ============ */
+        .meta-item{padding:14px;margin-bottom:10px;border:1px solid var(--linha);border-radius:var(--r-md);background:var(--card);cursor:pointer;transition:transform .12s var(--ease),background .2s;}
+        .meta-item:active{transform:scale(.985);background:var(--bg);}
         .meta-item h3{margin:0 0 4px;font-size:16px;}
         .meta-item .meta{margin:0 0 4px;color:var(--suave);font-size:13px;}
-        .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-top:14px;}
-        .caixinha{padding:10px 4px;border:1.5px solid var(--linha);border-radius:10px;background:transparent;color:var(--texto);font-size:12px;line-height:1.35;text-align:center;cursor:pointer;}
-        .caixinha strong{display:block;font-size:15px;}
+        .prog{height:12px;margin:8px 0;border-radius:99px;background:var(--bg);border:1px solid var(--linha);overflow:hidden;}
+        .prog>div{height:100%;width:0;border-radius:99px;background:var(--acento);transition:width .4s var(--ease);animation:encher .8s var(--ease);}
+        .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;margin-top:14px;}
+        .caixinha{min-height:60px;padding:10px 4px;border:1.5px solid var(--linha);border-radius:12px;background:transparent;color:var(--texto);font-size:12px;line-height:1.35;text-align:center;cursor:pointer;transition:transform .1s,background .2s,border-color .2s;}
+        .caixinha:active{transform:scale(.94);}
+        .caixinha strong{display:block;font-size:15px;font-variant-numeric:tabular-nums;}
         .caixinha.marcada{background:var(--acento);border-color:var(--acento);color:var(--acento-texto);}
         .modelos{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
-        .modelos button{padding:7px 12px;border:1.5px solid var(--linha);border-radius:99px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;}
-        .dia-grupo{margin-top:18px;}
-        .dia-grupo h3{margin:0 0 8px;font-size:14px;color:var(--suave);}
-        .dia-item{display:flex;gap:10px;align-items:flex-start;padding:12px;margin-bottom:8px;border:1px solid var(--linha);border-radius:12px;}
-        .dia-ico{font-size:18px;line-height:1.3;}
+        .modelos button{min-height:38px;padding:0 14px;border:1.5px solid var(--linha);border-radius:99px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;transition:background .2s,transform .12s;}
+        .modelos button:active{transform:scale(.95);background:var(--acento-suave);}
+
+        /* ============ Dia a dia ============ */
+        .mes-nav{display:flex;align-items:center;gap:8px;margin:14px 0 12px;}
+        .mes-nav strong{flex:1;display:block;text-align:center;font-size:15px;}
+        .mes-nav strong::first-letter{text-transform:uppercase;}
+        .mes-nav button{flex:none;width:44px;height:44px;border:1.5px solid var(--linha);border-radius:12px;background:transparent;color:var(--texto);font-size:14px;cursor:pointer;transition:transform .12s var(--ease),opacity .2s;}
+        .mes-nav button:active{transform:scale(.92);}
+        .mes-nav button:disabled{opacity:.3;cursor:default;}
+        .dia-toggle{display:block;width:100%;min-height:46px;margin:6px 0 12px;padding:10px 14px;border:0;border-radius:var(--r-md);background:var(--acento-suave);color:var(--texto);font-size:14px;font-weight:600;text-align:left;cursor:pointer;transition:transform .12s var(--ease);}
+        .dia-toggle:active{transform:scale(.99);}
+        .dia-item{display:flex;gap:12px;align-items:flex-start;padding:12px;margin-bottom:8px;border:1px solid var(--linha);border-radius:var(--r-md);background:var(--card);}
+        .dia-ico{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--acento-suave);font-size:17px;line-height:1;}
         .dia-corpo{flex:1;min-width:0;}
-        .dia-corpo strong{display:block;font-size:15px;}
+        .dia-corpo strong{display:block;font-size:15px;word-break:break-word;}
         .dia-corpo .meta{margin:2px 0 0;color:var(--suave);font-size:13px;word-break:break-word;}
         .dia-corpo a{font-size:13px;}
-        .dia-corpo button{margin:6px 6px 0 0;padding:6px 12px;border:1.5px solid var(--linha);border-radius:8px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;}
-        .nota-texto{margin:0;font-size:15px;white-space:pre-wrap;word-break:break-word;}
-        #form-nota textarea{width:100%;box-sizing:border-box;margin-bottom:12px;padding:12px;border:1.5px solid var(--linha);border-radius:10px;background:var(--card);color:var(--texto);font:inherit;resize:vertical;}
-                .saldo-box{margin:14px 0;padding:16px;border:1px solid var(--linha);border-radius:12px;}
+        .dia-corpo button{min-height:36px;margin:8px 6px 0 0;padding:0 14px;border:1.5px solid var(--linha);border-radius:10px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;transition:transform .12s var(--ease);}
+        .dia-corpo button:active{transform:scale(.96);}
+        .nota-texto{margin:2px 0 0;font-size:15px;white-space:pre-wrap;word-break:break-word;}
+
+        /* ============ Carteira ============ */
+        .saldo-box{margin:14px 0;padding:16px;border:1px solid transparent;border-radius:var(--r-md);background:var(--acento-suave);}
+        .mes-nav + .saldo-box{background:var(--card);border-color:var(--linha);}
         .saldo-rotulo{margin:0;color:var(--suave);font-size:13px;}
-        .saldo-valor{margin:2px 0 10px;font-size:30px;font-weight:700;}
-        .saldo-valor.negativo,.lanc-valor.saida{color:#b3261e;}
+        .saldo-valor{margin:2px 0 0;font-size:32px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
+        .saldo-valor.negativo,.lanc-valor.saida{color:var(--erro);}
         .lanc-valor.entrada{color:var(--acento);}
-        .saldo-linha{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--suave);}
-        .saldo-linha strong{color:var(--texto);}
+        .saldo-linha{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;}
+        .kpi small{display:block;color:var(--suave);font-size:12px;}
+        .kpi strong{display:block;font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
         .carteira-botoes{display:flex;gap:8px;margin-bottom:6px;}
-        .mes-nav{display:flex;align-items:center;justify-content:space-between;margin:14px 0 10px;}
-        .mes-nav strong{font-size:15px;text-transform:capitalize;}
-        .mes-nav button{width:40px;height:40px;border:1.5px solid var(--linha);border-radius:10px;background:transparent;color:var(--texto);font-size:14px;cursor:pointer;}
-        .mes-nav button:disabled{opacity:.35;cursor:default;}
-        .lanc-item{padding:12px;margin-bottom:8px;border:1px solid var(--linha);border-radius:12px;}
+        .carteira-botoes .btn{flex:1;}
+        .lanc-item{padding:12px 14px;margin-bottom:8px;border:1px solid var(--linha);border-radius:var(--r-md);background:var(--card);}
         .lanc-topo{display:flex;justify-content:space-between;gap:10px;align-items:baseline;}
         .lanc-topo strong{font-size:15px;word-break:break-word;}
-        .lanc-valor{font-weight:700;white-space:nowrap;}
+        .lanc-valor{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;}
         .lanc-item .meta{margin:2px 0 0;color:var(--suave);font-size:13px;}
-        .lanc-item button{margin:6px 6px 0 0;padding:6px 12px;border:1.5px solid var(--linha);border-radius:8px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;}
-                #abas-app button{padding-left:8px;padding-right:8px;font-size:13px;}
+        .lanc-item button{min-height:36px;margin:8px 6px 0 0;padding:0 14px;border:1.5px solid var(--linha);border-radius:10px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;transition:transform .12s var(--ease);}
+        .lanc-item button:active{transform:scale(.96);}
 
+        /* ============ Notas (bloco) ============ */
         .cor-padrao{background:var(--card);}
-        .cor-amarelo{background:#fff4c2;color:#222;}
-        .cor-verde{background:#d9f2df;color:#222;}
-        .cor-azul{background:#d8e8fb;color:#222;}
-        .cor-rosa{background:#fbdcea;color:#222;}
+        .cor-amarelo{background:var(--n-amarelo);color:var(--n-texto);}
+        .cor-verde{background:var(--n-verde);color:var(--n-texto);}
+        .cor-azul{background:var(--n-azul);color:var(--n-texto);}
+        .cor-rosa{background:var(--n-rosa);color:var(--n-texto);}
 
         .bloco-topo{display:flex;gap:8px;margin:12px 0 6px;}
-        .bloco-topo input{flex:1;min-width:0;padding:12px;border:1.5px solid var(--linha);border-radius:10px;background:var(--card);color:var(--texto);font:inherit;}
+        .bloco-topo input{flex:1;min-width:0;margin-bottom:0;}
         .anot-grupo{margin:16px 0 8px;font-size:13px;color:var(--suave);}
-        .anot-card{padding:12px 14px;margin-bottom:10px;border:1px solid var(--linha);border-radius:12px;color:var(--texto);cursor:pointer;}
-        .anot-card.cor-amarelo,.anot-card.cor-verde,.anot-card.cor-azul,.anot-card.cor-rosa{color:#222;}
+        .anot-card{padding:12px 14px;margin-bottom:10px;border:1px solid var(--linha);border-radius:var(--r-md);color:var(--texto);cursor:pointer;transition:transform .12s var(--ease);}
+        .anot-card:active{transform:scale(.985);}
         .anot-card h3{margin:0 0 4px;font-size:15px;}
         .anot-card p{margin:0 0 6px;font-size:13px;opacity:.8;word-break:break-word;}
         .anot-card small{font-size:12px;opacity:.7;}
 
         .editor-topo{display:flex;justify-content:space-between;align-items:center;gap:10px;}
-        .editor-status{font-size:13px;color:var(--suave);}
-        .editor-caixa{margin-top:12px;padding:10px 12px;border:1px solid var(--linha);border-radius:12px;}
-        .editor-caixa input,.editor-caixa textarea{display:block;width:100%;box-sizing:border-box;margin:0;padding:8px 2px;border:none;outline:none;background:transparent;color:inherit;font:inherit;}
+        .editor-status{min-height:20px;font-size:13px;color:var(--suave);}
+        .editor-caixa{margin-top:12px;padding:10px 12px;border:1px solid var(--linha);border-radius:var(--r-md);transition:background .25s;}
+        .editor-caixa input,.editor-caixa textarea{display:block;width:100%;min-height:0;margin:0;padding:8px 2px;border:none;outline:none;background:transparent;color:inherit;font:inherit;}
+        .editor-caixa input:focus,.editor-caixa textarea:focus{border:none;box-shadow:none;}
         #editor-titulo{font-size:20px;font-weight:700;}
-        #editor-texto{min-height:42vh;line-height:1.5;resize:vertical;}
+        #editor-texto{min-height:40vh;min-height:40dvh;line-height:1.5;resize:vertical;}
         .editor-contador{margin:4px 0 0;font-size:12px;opacity:.7;}
-        .cores{display:flex;gap:10px;margin:12px 0;}
-        .cores button{width:30px;height:30px;border:2px solid var(--linha);border-radius:50%;cursor:pointer;}
+        .cores{display:flex;gap:12px;margin:14px 0;}
+        .cores button{width:34px;height:34px;border:2px solid var(--linha);border-radius:50%;cursor:pointer;transition:transform .15s var(--ease);}
+        .cores button:active{transform:scale(.9);}
         .cores button.sel{outline:2px solid var(--acento);outline-offset:2px;}
         .editor-data{display:flex;gap:10px;margin-bottom:6px;}
-        .editor-data label{display:block;margin-bottom:2px;font-size:12px;color:var(--suave);}
+        .editor-data>div{flex:1;min-width:0;}
+        .editor-data label{margin-bottom:2px;font-size:12px;font-weight:600;color:var(--suave);}
         .editor-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
-        .editor-acoes button{padding:8px 14px;border:1.5px solid var(--linha);border-radius:8px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;}
-        .dia-toggle{display:block;width:100%;margin:6px 0 12px;padding:10px 12px;border:1.5px solid var(--linha);border-radius:10px;background:transparent;color:var(--texto);font-size:14px;font-weight:600;text-align:left;cursor:pointer;}
+        .editor-acoes button{min-height:42px;padding:0 16px;border:1.5px solid var(--linha);border-radius:12px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;transition:transform .12s var(--ease);}
+        .editor-acoes button:active{transform:scale(.96);}
+
+        /* ============ Animações ============ */
+        @keyframes fade{from{opacity:0}to{opacity:1}}
+        @keyframes gira{to{transform:rotate(360deg)}}
+        @keyframes painel-entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+        @keyframes item-entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+        @keyframes sheet{from{transform:translateY(100%)}to{transform:none}}
+        @keyframes dialog{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+        @keyframes encher{from{width:0}}
+        @keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+
+        .lugar,.meta-item,.anot-card,.dia-item,.lanc-item{animation:item-entra .32s var(--ease) both;}
+        :is(.lugar,.meta-item,.anot-card,.dia-item,.lanc-item):nth-child(2){animation-delay:.04s;}
+        :is(.lugar,.meta-item,.anot-card,.dia-item,.lanc-item):nth-child(3){animation-delay:.08s;}
+        :is(.lugar,.meta-item,.anot-card,.dia-item,.lanc-item):nth-child(4){animation-delay:.12s;}
+        :is(.lugar,.meta-item,.anot-card,.dia-item,.lanc-item):nth-child(5){animation-delay:.16s;}
+        :is(.lugar,.meta-item,.anot-card,.dia-item,.lanc-item):nth-child(6){animation-delay:.2s;}
+        :is(.lugar,.meta-item,.anot-card,.dia-item,.lanc-item):nth-child(n+7){animation-delay:.24s;}
+
+        @media (prefers-reduced-motion: reduce){
+            *,*::before,*::after{animation-duration:.01ms !important;animation-delay:0s !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}
+        }
     </style>
 </head>
 <body>
 
     <!-- Carregando (enquanto confere se já existe sessão) -->
-    <section class="tela ativa" id="tela-carregando">
+    <section class="tela tela-centro ativa" id="tela-carregando">
+        <div class="spinner" aria-hidden="true"></div>
         <p class="sub" style="text-align:center;">Carregando...</p>
     </section>
 
     <!-- Entrar / Criar conta -->
-    <section class="tela" id="tela-auth">
+    <section class="tela tela-centro" id="tela-auth">
         <div class="card">
             <h1>Notas</h1>
             <p class="sub">Suas notas, lugares e compromissos organizados por dia.</p>
@@ -164,7 +284,7 @@
     </section>
 
     <!-- Nova senha (abre pelo link do e-mail de recuperação) -->
-    <section class="tela" id="tela-nova-senha">
+    <section class="tela tela-centro" id="tela-nova-senha">
         <div class="card">
             <h1>Nova senha</h1>
             <p class="sub">Escolha uma senha nova para a sua conta.</p>
@@ -177,57 +297,15 @@
         </div>
     </section>
 
-    <!-- App: lugares -->
+    <!-- App -->
     <section class="tela larga" id="tela-app">
-        <div class="topo-app" style="margin-bottom:14px;">
+        <div class="topo-app">
             <p id="app-email"></p>
             <button type="button" class="btn-sair" id="btn-sair">Sair</button>
         </div>
 
-        <div class="abas" id="abas-app">
-            <button type="button" class="ativa" id="aba-lugares">Lugares</button>
-            <button type="button" id="aba-metas">Metas</button>
-            <button type="button" id="aba-dias">Dia a dia</button>
-            <button type="button" id="aba-carteira">Carteira</button>
-            <button type="button" id="aba-bloco">Notas</button>
-        </div>
-
-        <div class="card" id="painel-lugares">
-            <h1>Lugares</h1>
-            <p class="sub">Salve endereços e consulte quando precisar.</p>
-
-            <div class="barra">
-                <input type="search" id="lugares-busca" placeholder="Buscar lugar..." />
-                <select id="lugares-filtro-etiqueta"></select>
-                <button type="button" class="btn btn-auto" id="btn-novo-lugar">+ Novo lugar</button>
-            </div>
-            <p class="msg" id="lugares-msg" role="status"></p>
-            <div id="lugares-lista"></div>
-        </div>
-
-        <div class="card" id="painel-metas" style="display:none;">
-            <!-- Lista de metas -->
-            <div id="metas-visao-lista">
-                <h1>Metas</h1>
-                <p class="sub">Crie um desafio de caixinhas e marque cada valor quando guardar. O app só registra: quem guarda o dinheiro é você.</p>
-                <button type="button" class="btn btn-auto" id="btn-nova-meta">+ Nova meta</button>
-                <p class="msg" id="metas-msg" role="status" style="margin-top:12px;"></p>
-                <div id="metas-lista"></div>
-            </div>
-
-            <!-- Detalhe de uma meta -->
-            <div id="metas-visao-detalhe" style="display:none;">
-                <button type="button" class="btn-sair" id="btn-voltar-metas">← Voltar</button>
-                <h1 id="meta-titulo" style="margin-top:14px;"></h1>
-                <p class="sub" id="meta-resumo" style="margin-bottom:6px;"></p>
-                <div class="prog"><div id="meta-barra"></div></div>
-                <p class="msg" id="meta-msg" role="status"></p>
-                <div class="grade" id="meta-grade"></div>
-                <button type="button" class="btn-sair" id="btn-desmarcar-todas" style="margin-top:20px;margin-right:8px;">Desmarcar todas</button>
-                <button type="button" class="btn-sair" id="btn-apagar-meta" style="margin-top:20px;">Apagar meta</button>
-            </div>
-        </div>
-        <div class="card" id="painel-dias" style="display:none;">
+        <!-- Dia a dia (tela inicial) -->
+        <div class="card painel" id="painel-dias">
             <h1>Dia a dia</h1>
             <p class="sub">Seus lugares, caixinhas, notas e movimentações da carteira, dia por dia.</p>
 
@@ -237,59 +315,26 @@
                 <button type="button" id="dia-proximo" aria-label="Próximo dia">▶</button>
             </div>
             <button type="button" class="btn btn-sec btn-auto" id="dia-hoje" style="display:none;margin-bottom:10px;">Voltar para hoje</button>
-            <button type="button" class="btn btn-auto" id="btn-nova-nota">+ Nova nota</button>
+            <button type="button" class="btn btn-auto so-fab" id="btn-nova-nota">+ Nova nota</button>
             <p class="msg" id="dias-msg" role="status"></p>
             <div id="dias-lista"></div>
             <button type="button" class="btn btn-sec btn-auto" id="btn-mais-dias" style="display:none;margin-top:14px;">Carregar mais</button>
         </div>
 
-        <div class="card" id="painel-carteira" style="display:none;">
-            <h1>Carteira</h1>
-            <p class="sub">Registre o que entra e o que sai. O saldo é calculado na hora.</p>
-
-            <div class="saldo-box">
-                <p class="saldo-rotulo">Saldo geral</p>
-                <p class="saldo-valor" id="carteira-saldo" style="margin-bottom:0;">R$ 0,00</p>
-            </div>
-
-            <div class="mes-nav">
-                <button type="button" id="mes-anterior" aria-label="Mês anterior">◀</button>
-                <strong id="mes-rotulo"></strong>
-                <button type="button" id="mes-proximo" aria-label="Próximo mês">▶</button>
-            </div>
-
-            <div class="saldo-box">
-                <div class="saldo-linha">
-                    <span>Entradas: <strong id="mes-entradas">R$ 0,00</strong></span>
-                    <span>Saídas: <strong id="mes-saidas">R$ 0,00</strong></span>
-                    <span>Resultado do mês: <strong id="mes-resultado">R$ 0,00</strong></span>
-                </div>
-            </div>
-
-            <div class="carteira-botoes">
-                <button type="button" class="btn btn-auto" id="btn-entrada">+ Entrada</button>
-                <button type="button" class="btn btn-sec btn-auto" id="btn-saida">− Saída</button>
-            </div>
-            <p class="msg" id="carteira-msg" role="status"></p>
-            <div id="carteira-lista"></div>
-            <button type="button" class="btn btn-sec btn-auto" id="btn-mais-lanc" style="display:none;margin-top:14px;">Carregar mais</button>
-        </div>
-
-        <div class="card" id="painel-bloco" style="display:none;">
-            <!-- Lista -->
+        <!-- Notas (bloco de notas) -->
+        <div class="card painel" id="painel-bloco" style="display:none;">
             <div id="bloco-visao-lista">
                 <h1>Notas</h1>
                 <p class="sub">Seu bloco de notas: escreva, fixe, escolha cores e busque.</p>
                 <div class="bloco-topo">
                     <input type="search" id="bloco-busca" placeholder="Buscar nas notas" autocomplete="off" />
-                    <button type="button" class="btn btn-auto" id="btn-nova-anotacao" style="margin-bottom:0;">+ Nova</button>
+                    <button type="button" class="btn btn-auto so-fab" id="btn-nova-anotacao">+ Nova</button>
                 </div>
                 <p class="msg" id="bloco-msg" role="status"></p>
                 <div id="bloco-lista"></div>
                 <button type="button" class="btn btn-sec btn-auto" id="btn-mais-bloco" style="display:none;margin-top:14px;">Carregar mais</button>
             </div>
 
-            <!-- Editor -->
             <div id="bloco-visao-editor" style="display:none;">
                 <div class="editor-topo">
                     <button type="button" class="btn-sair" id="btn-voltar-bloco">← Voltar</button>
@@ -328,6 +373,104 @@
                 </div>
             </div>
         </div>
+
+        <!-- Metas -->
+        <div class="card painel" id="painel-metas" style="display:none;">
+            <div id="metas-visao-lista">
+                <h1>Metas</h1>
+                <p class="sub">Crie um desafio de caixinhas e marque cada valor quando guardar. O app só registra: quem guarda o dinheiro é você.</p>
+                <button type="button" class="btn btn-auto so-fab" id="btn-nova-meta">+ Nova meta</button>
+                <p class="msg" id="metas-msg" role="status"></p>
+                <div id="metas-lista"></div>
+            </div>
+
+            <div id="metas-visao-detalhe" style="display:none;">
+                <button type="button" class="btn-sair" id="btn-voltar-metas">← Voltar</button>
+                <h1 id="meta-titulo" style="margin-top:14px;"></h1>
+                <p class="sub" id="meta-resumo" style="margin-bottom:6px;"></p>
+                <div class="prog"><div id="meta-barra"></div></div>
+                <p class="msg" id="meta-msg" role="status"></p>
+                <div class="grade" id="meta-grade"></div>
+                <button type="button" class="btn-sair" id="btn-desmarcar-todas" style="margin-top:20px;margin-right:8px;">Desmarcar todas</button>
+                <button type="button" class="btn-sair" id="btn-apagar-meta" style="margin-top:20px;">Apagar meta</button>
+            </div>
+        </div>
+
+        <!-- Carteira -->
+        <div class="card painel" id="painel-carteira" style="display:none;">
+            <h1>Carteira</h1>
+            <p class="sub">Registre o que entra e o que sai. O saldo é calculado na hora.</p>
+
+            <div class="saldo-box">
+                <p class="saldo-rotulo">Saldo geral</p>
+                <p class="saldo-valor" id="carteira-saldo">R$ 0,00</p>
+            </div>
+
+            <div class="mes-nav">
+                <button type="button" id="mes-anterior" aria-label="Mês anterior">◀</button>
+                <strong id="mes-rotulo"></strong>
+                <button type="button" id="mes-proximo" aria-label="Próximo mês">▶</button>
+            </div>
+
+            <div class="saldo-box">
+                <div class="saldo-linha">
+                    <span class="kpi"><small>Entradas</small><strong id="mes-entradas">R$ 0,00</strong></span>
+                    <span class="kpi"><small>Saídas</small><strong id="mes-saidas">R$ 0,00</strong></span>
+                    <span class="kpi"><small>Resultado</small><strong id="mes-resultado">R$ 0,00</strong></span>
+                </div>
+            </div>
+
+            <div class="carteira-botoes">
+                <button type="button" class="btn" id="btn-entrada">+ Entrada</button>
+                <button type="button" class="btn btn-sec" id="btn-saida">− Saída</button>
+            </div>
+            <p class="msg" id="carteira-msg" role="status"></p>
+            <div id="carteira-lista"></div>
+            <button type="button" class="btn btn-sec btn-auto" id="btn-mais-lanc" style="display:none;margin-top:14px;">Carregar mais</button>
+        </div>
+
+        <!-- Lugares -->
+        <div class="card painel" id="painel-lugares" style="display:none;">
+            <h1>Lugares</h1>
+            <p class="sub">Salve endereços e consulte quando precisar.</p>
+
+            <div class="barra">
+                <input type="search" id="lugares-busca" placeholder="Buscar lugar..." />
+                <select id="lugares-filtro-etiqueta"></select>
+                <button type="button" class="btn btn-auto so-fab" id="btn-novo-lugar">+ Novo lugar</button>
+            </div>
+            <p class="msg" id="lugares-msg" role="status"></p>
+            <div id="lugares-lista"></div>
+        </div>
+
+        <!-- Barra inferior -->
+        <nav class="nav-app" aria-label="Seções do app">
+            <button type="button" id="aba-bloco">
+                <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span>
+                <span>Notas</span>
+            </button>
+            <button type="button" id="aba-metas">
+                <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></span>
+                <span>Metas</span>
+            </button>
+            <button type="button" class="ativa" id="aba-dias">
+                <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+                <span>Dia a dia</span>
+            </button>
+            <button type="button" id="aba-carteira">
+                <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12v4"/><path d="M4 7v10a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14" r="1"/></svg></span>
+                <span>Carteira</span>
+            </button>
+            <button type="button" id="aba-lugares">
+                <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+                <span>Lugares</span>
+            </button>
+        </nav>
+
+        <!-- Botão flutuante (+) -->
+        <button type="button" class="fab" id="fab" aria-label="Adicionar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
     </section>
 
     <!-- Modal: lançamento -->
@@ -352,7 +495,7 @@
 
                 <p class="msg" id="lanc-form-msg" role="status"></p>
                 <div class="modal-acoes">
-                    <button type="button" class="btn btn-sec" id="lanc-cancelar" style="margin-bottom:0;">Cancelar</button>
+                    <button type="button" class="btn btn-sec" id="lanc-cancelar">Cancelar</button>
                     <button type="submit" class="btn" id="lanc-salvar">Salvar</button>
                 </div>
             </form>
@@ -375,7 +518,7 @@
 
                 <p class="msg" id="nota-form-msg" role="status"></p>
                 <div class="modal-acoes">
-                    <button type="button" class="btn btn-sec" id="nota-cancelar" style="margin-bottom:0;">Cancelar</button>
+                    <button type="button" class="btn btn-sec" id="nota-cancelar">Cancelar</button>
                     <button type="submit" class="btn" id="nota-salvar">Salvar</button>
                 </div>
             </form>
@@ -412,7 +555,7 @@
                 <p class="sub" id="meta-previa" style="margin:-4px 0 12px;"></p>
                 <p class="msg" id="meta-form-msg" role="status"></p>
                 <div class="modal-acoes">
-                    <button type="button" class="btn btn-sec" id="meta-cancelar" style="margin-bottom:0;">Cancelar</button>
+                    <button type="button" class="btn btn-sec" id="meta-cancelar">Cancelar</button>
                     <button type="submit" class="btn" id="meta-salvar">Criar meta</button>
                 </div>
             </form>
@@ -449,7 +592,7 @@
 
                 <p class="msg" id="lugar-msg" role="status"></p>
                 <div class="modal-acoes">
-                    <button type="button" class="btn btn-sec" id="lugar-cancelar" style="margin-bottom:0;">Cancelar</button>
+                    <button type="button" class="btn btn-sec" id="lugar-cancelar">Cancelar</button>
                     <button type="submit" class="btn" id="lugar-salvar">Salvar</button>
                 </div>
             </form>

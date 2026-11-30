@@ -120,6 +120,7 @@ $("form-nova-senha").addEventListener("submit", async (e) => {
 // ---------- Sair ----------
 $("btn-sair").addEventListener("click", async () => {
     await sb.auth.signOut()
+    appAberto = false
     lugares = []
     renderLugares()
     limparBloco()
@@ -129,12 +130,21 @@ $("btn-sair").addEventListener("click", async () => {
 })
 
 // ---------- App ----------
+let appAberto = false // vira true depois que o app abriu na aba inicial
+
 function abrirApp(sessao) {
     $("app-email").textContent = sessao.user.email
     mostrarTela("tela-app")
     // setTimeout: o abrirApp roda dentro do onAuthStateChange, e chamar o
     // Supabase direto dali pode travar. Adiar um instante resolve.
     setTimeout(carregarLugares, 0)
+    // Só na primeira abertura vai para o Dia a dia. Nos eventos seguintes de
+    // sessão (renovação do token, por exemplo) não troca de aba, para não
+    // tirar você de uma nota que está escrevendo.
+    if (!appAberto) {
+        appAberto = true
+        setTimeout(() => mostrarAbaApp("dias"), 0)
+    }
 }
 
 // ---------- Estado da sessão ----------
@@ -331,7 +341,7 @@ function renderLugares() {
         p.className = "sub"
         p.textContent = lugares.length
             ? "Nenhum lugar encontrado."
-            : "Você ainda não salvou nenhum lugar. Toque em “+ Novo lugar”."
+            : "Você ainda não salvou nenhum lugar. Toque no botão + para salvar o primeiro."
         lista.appendChild(p)
         return
     }
@@ -539,7 +549,7 @@ function renderMetas() {
     if (!metas.length) {
         const p = document.createElement("p")
         p.className = "sub"
-        p.textContent = "Você ainda não criou nenhuma meta. Toque em “+ Nova meta”."
+        p.textContent = "Você ainda não criou nenhuma meta. Toque no botão + para criar a primeira."
         lista.appendChild(p)
         return
     }
@@ -1221,7 +1231,7 @@ function renderAnotacoes(termo) {
     if (!anotacoes.length) {
         const p = document.createElement("p")
         p.className = "sub"
-        p.textContent = termo ? "Nenhuma nota encontrada." : "Nenhuma nota ainda. Toque em “+ Nova”."
+        p.textContent = termo ? "Nenhuma nota encontrada." : "Nenhuma nota ainda. Toque no botão + para escrever a primeira."
         lista.appendChild(p)
         return
     }
@@ -1248,10 +1258,15 @@ $("btn-mais-bloco").addEventListener("click", () => carregarAnotacoes(false))
 $("btn-nova-anotacao").addEventListener("click", () => abrirEditor(null))
 
 // ---------- Editor ----------
+let statusTimer = null
+
 function statusEditor(txt, erro) {
     const el = $("editor-status")
+    clearTimeout(statusTimer)
     el.textContent = txt
     el.style.color = erro ? "#b3261e" : ""
+    // avisos de sucesso ("Salvo ✓", "Copiado ✓") somem sozinhos
+    if (txt.endsWith("✓")) statusTimer = setTimeout(() => { el.textContent = "" }, 2200)
 }
 
 function editorVazio() {
@@ -1545,4 +1560,62 @@ $("btn-desmarcar-todas").addEventListener("click", async () => {
     metaAberta.caixinhas.forEach(c => { c.marcada_em = null })
     mostrarMsg($("meta-msg"), "")
     renderDetalheMeta()
+})
+
+
+// ============================================================
+// BOTÃO FLUTUANTE (+) E TECLADO
+// ============================================================
+const ROTULO_FAB = {
+    dias: "Nova nota",
+    carteira: "Novo lançamento",
+    metas: "Nova meta",
+    bloco: "Nova nota",
+    lugares: "Novo lugar"
+}
+
+function abaAtual() {
+    return ABAS_APP.find(a => $("painel-" + a).style.display !== "none")
+}
+
+// Mostra o (+) em todas as telas, menos dentro do editor de nota e do detalhe de uma meta.
+function atualizarFab() {
+    const aba = abaAtual()
+    const ocultar = (aba === "bloco" && $("bloco-visao-editor").style.display !== "none")
+        || (aba === "metas" && $("metas-visao-detalhe").style.display !== "none")
+    $("fab").style.display = ocultar ? "none" : ""
+    $("fab").setAttribute("aria-label", ROTULO_FAB[aba] || "Adicionar")
+}
+
+// Observa as trocas de tela (que o app faz mudando o display) e reavalia o (+).
+const observadorFab = new MutationObserver(atualizarFab)
+ABAS_APP.map(a => "painel-" + a).concat(["bloco-visao-editor", "metas-visao-detalhe"]).forEach(id => {
+    observadorFab.observe($(id), { attributes: true, attributeFilter: ["style"] })
+})
+atualizarFab()
+
+$("fab").addEventListener("click", () => {
+    const aba = abaAtual()
+    if (aba === "dias") abrirModalNota(null)
+    else if (aba === "carteira") abrirModalLanc("saida", null)
+    else if (aba === "metas") abrirModalMeta()
+    else if (aba === "bloco") abrirEditor(null)
+    else if (aba === "lugares") abrirModalLugar()
+})
+
+// No celular, esconde a barra inferior e o (+) enquanto o teclado está aberto.
+function campoDeTexto(el) {
+    return !!(el && el.matches && el.matches("input, textarea, select"))
+}
+
+document.addEventListener("focusin", (e) => {
+    if (window.matchMedia("(pointer: coarse)").matches && campoDeTexto(e.target)) {
+        document.body.classList.add("teclado")
+    }
+})
+
+document.addEventListener("focusout", () => {
+    setTimeout(() => {
+        if (!campoDeTexto(document.activeElement)) document.body.classList.remove("teclado")
+    }, 80)
 })
