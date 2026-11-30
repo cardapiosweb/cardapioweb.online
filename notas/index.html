@@ -57,7 +57,8 @@
         #abas-app{background:var(--card);border:1px solid var(--linha);}
         .prog{height:12px;margin:8px 0;border-radius:99px;background:var(--bg);border:1px solid var(--linha);overflow:hidden;}
         .prog>div{height:100%;width:0;background:var(--acento);transition:width .3s;}
-        .meta-item{padding:14px;margin-bottom:10px;border:1px solid var(--linha);border-radius:12px;}
+        .meta-item{padding:14px;margin-bottom:10px;border:1px solid var(--linha);border-radius:12px;cursor:pointer;}
+        .meta-item:active{background:var(--bg);}
         .meta-item h3{margin:0 0 4px;font-size:16px;}
         .meta-item .meta{margin:0 0 4px;color:var(--suave);font-size:13px;}
         .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-top:14px;}
@@ -95,6 +96,38 @@
         .lanc-valor{font-weight:700;white-space:nowrap;}
         .lanc-item .meta{margin:2px 0 0;color:var(--suave);font-size:13px;}
         .lanc-item button{margin:6px 6px 0 0;padding:6px 12px;border:1.5px solid var(--linha);border-radius:8px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;}
+                #abas-app button{padding-left:8px;padding-right:8px;font-size:13px;}
+
+        .cor-padrao{background:var(--card);}
+        .cor-amarelo{background:#fff4c2;color:#222;}
+        .cor-verde{background:#d9f2df;color:#222;}
+        .cor-azul{background:#d8e8fb;color:#222;}
+        .cor-rosa{background:#fbdcea;color:#222;}
+
+        .bloco-topo{display:flex;gap:8px;margin:12px 0 6px;}
+        .bloco-topo input{flex:1;min-width:0;padding:12px;border:1.5px solid var(--linha);border-radius:10px;background:var(--card);color:var(--texto);font:inherit;}
+        .anot-grupo{margin:16px 0 8px;font-size:13px;color:var(--suave);}
+        .anot-card{padding:12px 14px;margin-bottom:10px;border:1px solid var(--linha);border-radius:12px;color:var(--texto);cursor:pointer;}
+        .anot-card.cor-amarelo,.anot-card.cor-verde,.anot-card.cor-azul,.anot-card.cor-rosa{color:#222;}
+        .anot-card h3{margin:0 0 4px;font-size:15px;}
+        .anot-card p{margin:0 0 6px;font-size:13px;opacity:.8;word-break:break-word;}
+        .anot-card small{font-size:12px;opacity:.7;}
+
+        .editor-topo{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+        .editor-status{font-size:13px;color:var(--suave);}
+        .editor-caixa{margin-top:12px;padding:10px 12px;border:1px solid var(--linha);border-radius:12px;}
+        .editor-caixa input,.editor-caixa textarea{display:block;width:100%;box-sizing:border-box;margin:0;padding:8px 2px;border:none;outline:none;background:transparent;color:inherit;font:inherit;}
+        #editor-titulo{font-size:20px;font-weight:700;}
+        #editor-texto{min-height:42vh;line-height:1.5;resize:vertical;}
+        .editor-contador{margin:4px 0 0;font-size:12px;opacity:.7;}
+        .cores{display:flex;gap:10px;margin:12px 0;}
+        .cores button{width:30px;height:30px;border:2px solid var(--linha);border-radius:50%;cursor:pointer;}
+        .cores button.sel{outline:2px solid var(--acento);outline-offset:2px;}
+        .editor-data{display:flex;gap:10px;margin-bottom:6px;}
+        .editor-data label{display:block;margin-bottom:2px;font-size:12px;color:var(--suave);}
+        .editor-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+        .editor-acoes button{padding:8px 14px;border:1.5px solid var(--linha);border-radius:8px;background:transparent;color:var(--texto);font-size:13px;font-weight:600;cursor:pointer;}
+        .dia-toggle{display:block;width:100%;margin:6px 0 12px;padding:10px 12px;border:1.5px solid var(--linha);border-radius:10px;background:transparent;color:var(--texto);font-size:14px;font-weight:600;text-align:left;cursor:pointer;}
     </style>
 </head>
 <body>
@@ -156,6 +189,7 @@
             <button type="button" id="aba-metas">Metas</button>
             <button type="button" id="aba-dias">Dia a dia</button>
             <button type="button" id="aba-carteira">Carteira</button>
+            <button type="button" id="aba-bloco">Notas</button>
         </div>
 
         <div class="card" id="painel-lugares">
@@ -189,12 +223,20 @@
                 <div class="prog"><div id="meta-barra"></div></div>
                 <p class="msg" id="meta-msg" role="status"></p>
                 <div class="grade" id="meta-grade"></div>
+                <button type="button" class="btn-sair" id="btn-desmarcar-todas" style="margin-top:20px;margin-right:8px;">Desmarcar todas</button>
                 <button type="button" class="btn-sair" id="btn-apagar-meta" style="margin-top:20px;">Apagar meta</button>
             </div>
         </div>
         <div class="card" id="painel-dias" style="display:none;">
             <h1>Dia a dia</h1>
             <p class="sub">Seus lugares, caixinhas, notas e movimentações da carteira, dia por dia.</p>
+
+            <div class="mes-nav">
+                <button type="button" id="dia-anterior" aria-label="Dia anterior">◀</button>
+                <strong id="dia-rotulo"></strong>
+                <button type="button" id="dia-proximo" aria-label="Próximo dia">▶</button>
+            </div>
+            <button type="button" class="btn btn-sec btn-auto" id="dia-hoje" style="display:none;margin-bottom:10px;">Voltar para hoje</button>
             <button type="button" class="btn btn-auto" id="btn-nova-nota">+ Nova nota</button>
             <p class="msg" id="dias-msg" role="status"></p>
             <div id="dias-lista"></div>
@@ -231,6 +273,60 @@
             <p class="msg" id="carteira-msg" role="status"></p>
             <div id="carteira-lista"></div>
             <button type="button" class="btn btn-sec btn-auto" id="btn-mais-lanc" style="display:none;margin-top:14px;">Carregar mais</button>
+        </div>
+
+        <div class="card" id="painel-bloco" style="display:none;">
+            <!-- Lista -->
+            <div id="bloco-visao-lista">
+                <h1>Notas</h1>
+                <p class="sub">Seu bloco de notas: escreva, fixe, escolha cores e busque.</p>
+                <div class="bloco-topo">
+                    <input type="search" id="bloco-busca" placeholder="Buscar nas notas" autocomplete="off" />
+                    <button type="button" class="btn btn-auto" id="btn-nova-anotacao" style="margin-bottom:0;">+ Nova</button>
+                </div>
+                <p class="msg" id="bloco-msg" role="status"></p>
+                <div id="bloco-lista"></div>
+                <button type="button" class="btn btn-sec btn-auto" id="btn-mais-bloco" style="display:none;margin-top:14px;">Carregar mais</button>
+            </div>
+
+            <!-- Editor -->
+            <div id="bloco-visao-editor" style="display:none;">
+                <div class="editor-topo">
+                    <button type="button" class="btn-sair" id="btn-voltar-bloco">← Voltar</button>
+                    <span class="editor-status" id="editor-status" role="status"></span>
+                </div>
+
+                <div class="editor-caixa cor-padrao" id="editor-caixa">
+                    <input type="text" id="editor-titulo" maxlength="100" placeholder="Título" />
+                    <textarea id="editor-texto" maxlength="20000" placeholder="Escreva aqui..."></textarea>
+                    <p class="editor-contador" id="editor-contador"></p>
+                </div>
+
+                <div class="cores" id="editor-cores">
+                    <button type="button" class="cor-padrao" data-cor="padrao" aria-label="Sem cor"></button>
+                    <button type="button" class="cor-amarelo" data-cor="amarelo" aria-label="Amarelo"></button>
+                    <button type="button" class="cor-verde" data-cor="verde" aria-label="Verde"></button>
+                    <button type="button" class="cor-azul" data-cor="azul" aria-label="Azul"></button>
+                    <button type="button" class="cor-rosa" data-cor="rosa" aria-label="Rosa"></button>
+                </div>
+
+                <div class="editor-data">
+                    <div>
+                        <label for="editor-dia">Dia</label>
+                        <input type="date" id="editor-dia" />
+                    </div>
+                    <div>
+                        <label for="editor-hora">Horário</label>
+                        <input type="time" id="editor-hora" />
+                    </div>
+                </div>
+
+                <div class="editor-acoes">
+                    <button type="button" id="editor-fixar">📌 Fixar</button>
+                    <button type="button" id="editor-copiar">Copiar</button>
+                    <button type="button" id="editor-apagar">Apagar</button>
+                </div>
+            </div>
         </div>
     </section>
 

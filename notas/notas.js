@@ -122,6 +122,7 @@ $("btn-sair").addEventListener("click", async () => {
     await sb.auth.signOut()
     lugares = []
     renderLugares()
+    limparBloco()
     limparMetas()
     limparDias()
     limparCarteira()
@@ -500,25 +501,26 @@ function limparMetas() {
     mostrarAbaApp("lugares")
 }
 
-// ---------- Abas Lugares / Metas / Dia a dia / Carteira ----------
+// ---------- Abas ----------
+const ABAS_APP = ["lugares", "metas", "dias", "carteira", "bloco"]
+
 function mostrarAbaApp(aba) {
-    $("aba-lugares").classList.toggle("ativa", aba === "lugares")
-    $("aba-metas").classList.toggle("ativa", aba === "metas")
-    $("aba-dias").classList.toggle("ativa", aba === "dias")
-    $("aba-carteira").classList.toggle("ativa", aba === "carteira")
-    $("painel-lugares").style.display = aba === "lugares" ? "" : "none"
-    $("painel-metas").style.display = aba === "metas" ? "" : "none"
-    $("painel-dias").style.display = aba === "dias" ? "" : "none"
-    $("painel-carteira").style.display = aba === "carteira" ? "" : "none"
+    if (aba !== "bloco" && anotacao) sairDoEditor()
+    ABAS_APP.forEach(a => {
+        $("aba-" + a).classList.toggle("ativa", a === aba)
+        $("painel-" + a).style.display = a === aba ? "" : "none"
+    })
     if (aba === "metas" && !metaAberta) carregarMetas()
-    if (aba === "dias") carregarDias(true)
+    if (aba === "dias") carregarDias()
     if (aba === "carteira") carregarCarteira(true)
+    if (aba === "bloco" && !anotacao) carregarAnotacoes(true)
 }
 
 $("aba-lugares").addEventListener("click", () => mostrarAbaApp("lugares"))
 $("aba-metas").addEventListener("click", () => mostrarAbaApp("metas"))
 $("aba-dias").addEventListener("click", () => mostrarAbaApp("dias"))
 $("aba-carteira").addEventListener("click", () => mostrarAbaApp("carteira"))
+$("aba-bloco").addEventListener("click", () => mostrarAbaApp("bloco"))
 
 // ---------- Lista ----------
 async function carregarMetas() {
@@ -565,7 +567,12 @@ function renderMetas() {
         prog.appendChild(barra)
         item.appendChild(prog)
 
-        item.appendChild(criarBotao("Abrir", () => abrirMeta(m.id)))
+        item.tabIndex = 0
+        item.setAttribute("role", "button")
+        item.addEventListener("click", () => abrirMeta(m.id))
+        item.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirMeta(m.id) }
+        })
         lista.appendChild(item)
     })
 }
@@ -753,42 +760,6 @@ $("form-meta").addEventListener("submit", async (e) => {
 const ITENS_POR_PAGINA = 60
 let itensDias = []
 
-function limparDias() {
-    itensDias = []
-    $("dias-lista").innerHTML = ""
-    $("btn-mais-dias").style.display = "none"
-    mostrarMsg($("dias-msg"), "")
-}
-
-async function carregarDias(reiniciar) {
-    if (reiniciar) itensDias = []
-    mostrarMsg($("dias-msg"), "")
-    $("btn-mais-dias").disabled = true
-
-    const ini = itensDias.length
-    const { data, error } = await sb.from("linha_do_tempo").select("*")
-        .order("dia", { ascending: false })
-        .order("tipo")
-        .order("hora")
-        .order("criado_em")
-        .order("item_id")
-        .range(ini, ini + ITENS_POR_PAGINA - 1)
-
-    $("btn-mais-dias").disabled = false
-    if (error) { mostrarMsg($("dias-msg"), "Não foi possível carregar o dia a dia.", "erro"); return }
-
-    const novos = data || []
-    itensDias = itensDias.concat(novos)
-    $("btn-mais-dias").style.display = novos.length === ITENS_POR_PAGINA ? "" : "none"
-    renderDias()
-}
-
-function rotuloDia(iso) {
-    const d = new Date(iso + "T12:00:00")
-    let txt = d.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })
-    txt = txt.charAt(0).toUpperCase() + txt.slice(1)
-    return iso === hojeISO() ? "Hoje · " + txt : txt
-}
 
 async function abrirMetaDaLinha(id) {
     mostrarAbaApp("metas")
@@ -817,16 +788,19 @@ function criarItemDia(it) {
     corpo.className = "dia-corpo"
 
     if (it.tipo === "nota") {
-        if (it.hora) {
+        const cab = [it.hora ? it.hora.slice(0, 5) : "", it.titulo || ""].filter(Boolean).join(" · ")
+        if (cab) {
             const h = document.createElement("strong")
-            h.textContent = it.hora.slice(0, 5)
+            h.textContent = cab
             corpo.appendChild(h)
         }
-        const texto = document.createElement("p")
-        texto.className = "nota-texto"
-        texto.textContent = it.detalhe
-        corpo.appendChild(texto)
-        corpo.appendChild(criarBotao("Editar", () => abrirModalNota(it)))
+        if (it.detalhe) {
+            const texto = document.createElement("p")
+            texto.className = "nota-texto"
+            texto.textContent = it.detalhe.length > 280 ? it.detalhe.slice(0, 280) + "…" : it.detalhe
+            corpo.appendChild(texto)
+        }
+        corpo.appendChild(criarBotao("Abrir", () => abrirNotaNoBloco(it.item_id)))
         corpo.appendChild(criarBotao("Apagar", () => apagarNota(it)))
     } else {
         const titulo = document.createElement("strong")
@@ -874,33 +848,6 @@ function criarItemDia(it) {
     return linha
 }
 
-function renderDias() {
-    const lista = $("dias-lista")
-    lista.innerHTML = ""
-
-    if (!itensDias.length) {
-        const p = document.createElement("p")
-        p.className = "sub"
-        p.textContent = "Nada por aqui ainda. Registre um lugar visitado ou marque uma caixinha."
-        lista.appendChild(p)
-        return
-    }
-
-    let grupo = null
-    let diaAtual = null
-    itensDias.forEach(it => {
-        if (it.dia !== diaAtual) {
-            diaAtual = it.dia
-            grupo = document.createElement("div")
-            grupo.className = "dia-grupo"
-            const h = document.createElement("h3")
-            h.textContent = rotuloDia(it.dia)
-            grupo.appendChild(h)
-            lista.appendChild(grupo)
-        }
-        grupo.appendChild(criarItemDia(it))
-    })
-}
 
 $("btn-mais-dias").addEventListener("click", () => carregarDias(false))
 
@@ -920,7 +867,7 @@ function abrirModalNota(it) {
     $("form-nota").reset()
     mostrarMsg($("nota-form-msg"), "")
     $("nota-modal-titulo").textContent = it ? "Editar nota" : "Nova nota"
-    $("nota-dia").value = it ? it.dia : hojeISO()
+    $("nota-dia").value = it ? it.dia : diaAtual
     $("nota-hora").value = it ? (it.hora ? it.hora.slice(0, 5) : "") : horaAgora()
     $("nota-texto").value = it ? it.detalhe : ""
     $("modal-nota").style.display = "flex"
@@ -966,7 +913,9 @@ $("form-nota").addEventListener("submit", async (e) => {
     if (error) { mostrarMsg(msg, "Não foi possível salvar a nota. Tente de novo.", "erro"); return }
 
     fecharModalNota()
-    await carregarDias(true)
+    diaAtual = dia
+    diaRecolhido = false
+    await carregarDias()
 })
 
 
@@ -1173,4 +1122,427 @@ $("form-lanc").addEventListener("submit", async (e) => {
     fecharModalLanc()
     mesAtual = mesIni(dia)
     await carregarCarteira(true)
+})
+
+
+// ============================================================
+// NOTAS (bloco de notas)
+// ============================================================
+const ANOT_POR_PAGINA = 40
+const CORES_NOTA = ["padrao", "amarelo", "verde", "azul", "rosa"]
+let anotacoes = []
+var anotacao = null // nota aberta no editor: { id, cor, fixada }
+let salvarTimer = null
+let buscaTimer = null
+let salvando = false
+let precisaSalvar = false
+let saindoDoEditor = false
+let cargaAnot = 0
+
+function esperar(ms) { return new Promise(r => setTimeout(r, ms)) }
+
+function limparBloco() {
+    clearTimeout(salvarTimer)
+    anotacoes = []
+    anotacao = null
+    $("bloco-lista").innerHTML = ""
+    $("bloco-busca").value = ""
+    $("btn-mais-bloco").style.display = "none"
+    $("bloco-visao-editor").style.display = "none"
+    $("bloco-visao-lista").style.display = ""
+    mostrarMsg($("bloco-msg"), "")
+}
+
+// ---------- Lista ----------
+function limparTermo(t) {
+    return t.replace(/[%_,()\\*]/g, " ").replace(/\s+/g, " ").trim()
+}
+
+async function carregarAnotacoes(reiniciar) {
+    if (reiniciar) anotacoes = []
+    const token = ++cargaAnot
+    mostrarMsg($("bloco-msg"), "")
+    $("btn-mais-bloco").disabled = true
+
+    const termo = limparTermo($("bloco-busca").value)
+    let q = sb.from("notas").select("id, titulo, texto, fixada, cor, dia, hora, atualizada_em")
+    if (termo) q = q.or("titulo.ilike.%" + termo + "%,texto.ilike.%" + termo + "%")
+
+    const ini = anotacoes.length
+    const { data, error } = await q
+        .order("fixada", { ascending: false })
+        .order("atualizada_em", { ascending: false })
+        .range(ini, ini + ANOT_POR_PAGINA - 1)
+
+    $("btn-mais-bloco").disabled = false
+    if (token !== cargaAnot) return
+    if (error) { mostrarMsg($("bloco-msg"), "Não foi possível carregar as notas.", "erro"); return }
+
+    const novos = data || []
+    anotacoes = anotacoes.concat(novos)
+    $("btn-mais-bloco").style.display = novos.length === ANOT_POR_PAGINA ? "" : "none"
+    renderAnotacoes(termo)
+}
+
+function criarCardAnotacao(n) {
+    const card = document.createElement("div")
+    card.className = "anot-card cor-" + n.cor
+    card.tabIndex = 0
+    card.setAttribute("role", "button")
+
+    const resumo = (n.texto || "").replace(/\s+/g, " ").trim()
+
+    if (n.titulo) {
+        const t = document.createElement("h3")
+        t.textContent = n.titulo
+        card.appendChild(t)
+    }
+    const p = document.createElement("p")
+    p.textContent = resumo ? (resumo.length > 160 ? resumo.slice(0, 160) + "…" : resumo) : (n.titulo ? "" : "Sem conteúdo")
+    if (p.textContent) card.appendChild(p)
+
+    const quando = new Date(n.atualizada_em).toLocaleString("pt-BR",
+        { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+    const s = document.createElement("small")
+    s.textContent = (n.fixada ? "📌 " : "") + "Editada em " + quando
+    card.appendChild(s)
+
+    card.addEventListener("click", () => abrirEditor(n))
+    card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirEditor(n) }
+    })
+    return card
+}
+
+function renderAnotacoes(termo) {
+    const lista = $("bloco-lista")
+    lista.innerHTML = ""
+
+    if (!anotacoes.length) {
+        const p = document.createElement("p")
+        p.className = "sub"
+        p.textContent = termo ? "Nenhuma nota encontrada." : "Nenhuma nota ainda. Toque em “+ Nova”."
+        lista.appendChild(p)
+        return
+    }
+
+    const temFixadas = anotacoes.some(n => n.fixada)
+    let ultimo = null
+    anotacoes.forEach(n => {
+        if (temFixadas && n.fixada !== ultimo) {
+            const h = document.createElement("h3")
+            h.className = "anot-grupo"
+            h.textContent = n.fixada ? "Fixadas" : "Outras"
+            lista.appendChild(h)
+        }
+        ultimo = n.fixada
+        lista.appendChild(criarCardAnotacao(n))
+    })
+}
+
+$("bloco-busca").addEventListener("input", () => {
+    clearTimeout(buscaTimer)
+    buscaTimer = setTimeout(() => carregarAnotacoes(true), 300)
+})
+$("btn-mais-bloco").addEventListener("click", () => carregarAnotacoes(false))
+$("btn-nova-anotacao").addEventListener("click", () => abrirEditor(null))
+
+// ---------- Editor ----------
+function statusEditor(txt, erro) {
+    const el = $("editor-status")
+    el.textContent = txt
+    el.style.color = erro ? "#b3261e" : ""
+}
+
+function editorVazio() {
+    return !$("editor-titulo").value.trim() && !$("editor-texto").value.trim()
+}
+
+function atualizarContador() {
+    const t = $("editor-texto").value
+    const palavras = t.trim() ? t.trim().split(/\s+/).length : 0
+    $("editor-contador").textContent = t.length + " caracteres · " + palavras + (palavras === 1 ? " palavra" : " palavras")
+}
+
+function aplicarCorEditor(cor) {
+    anotacao.cor = cor
+    CORES_NOTA.forEach(c => $("editor-caixa").classList.toggle("cor-" + c, c === cor))
+    document.querySelectorAll("#editor-cores button").forEach(b => b.classList.toggle("sel", b.dataset.cor === cor))
+}
+
+function aplicarFixadaEditor(v) {
+    anotacao.fixada = v
+    $("editor-fixar").textContent = v ? "📌 Fixada" : "📌 Fixar"
+}
+
+function abrirEditor(n) {
+    anotacao = { id: n ? n.id : null, cor: "padrao", fixada: false }
+    $("editor-titulo").value = n && n.titulo ? n.titulo : ""
+    $("editor-texto").value = n ? n.texto : ""
+    $("editor-dia").value = n ? n.dia : hojeISO()
+    $("editor-hora").value = n ? (n.hora ? n.hora.slice(0, 5) : "") : horaAgora()
+    aplicarCorEditor(n ? n.cor : "padrao")
+    aplicarFixadaEditor(n ? !!n.fixada : false)
+    atualizarContador()
+    statusEditor("")
+    $("bloco-visao-lista").style.display = "none"
+    $("bloco-visao-editor").style.display = ""
+    if (n) $("editor-texto").focus()
+    else $("editor-titulo").focus()
+}
+
+// Salvamento automático: cria a nota na primeira vez que há conteúdo e depois só atualiza.
+async function salvarAnotacao() {
+    clearTimeout(salvarTimer)
+    if (!anotacao) return
+    if (salvando) { precisaSalvar = true; return }
+
+    if (editorVazio()) {
+        statusEditor(anotacao.id ? "Nota vazia: escreva algo ou apague" : "")
+        return
+    }
+
+    salvando = true
+    statusEditor("Salvando…")
+    const campos = {
+        titulo: $("editor-titulo").value.trim() || null,
+        texto: $("editor-texto").value,
+        fixada: anotacao.fixada,
+        cor: anotacao.cor,
+        dia: $("editor-dia").value || hojeISO(),
+        hora: $("editor-hora").value || null
+    }
+
+    let error = null
+    if (anotacao.id) {
+        const r = await sb.from("notas").update(campos).eq("id", anotacao.id)
+        error = r.error
+    } else {
+        const r = await sb.from("notas").insert(campos).select("id").single()
+        error = r.error
+        if (!error && anotacao) anotacao.id = r.data.id
+    }
+
+    salvando = false
+    statusEditor(error ? "Não foi possível salvar" : "Salvo ✓", !!error)
+    if (precisaSalvar) { precisaSalvar = false; await salvarAnotacao() }
+}
+
+function agendarSalvar() {
+    if (!anotacao) return
+    statusEditor("Editando…")
+    atualizarContador()
+    clearTimeout(salvarTimer)
+    salvarTimer = setTimeout(salvarAnotacao, 800)
+}
+
+async function voltarParaLista() {
+    anotacao = null
+    $("bloco-visao-editor").style.display = "none"
+    $("bloco-visao-lista").style.display = ""
+    await carregarAnotacoes(true)
+}
+
+async function sairDoEditor() {
+    if (!anotacao || saindoDoEditor) return
+    saindoDoEditor = true
+    clearTimeout(salvarTimer)
+    await salvarAnotacao()
+    while (salvando) await esperar(50)
+    // nota que ficou totalmente vazia não vale guardar
+    if (anotacao && anotacao.id && editorVazio()) {
+        await sb.from("notas").delete().eq("id", anotacao.id)
+    }
+    saindoDoEditor = false
+    await voltarParaLista()
+}
+
+;["editor-titulo", "editor-texto", "editor-dia", "editor-hora"].forEach(id => {
+    $(id).addEventListener("input", agendarSalvar)
+})
+
+document.querySelectorAll("#editor-cores button").forEach(b => {
+    b.addEventListener("click", () => {
+        if (!anotacao) return
+        aplicarCorEditor(b.dataset.cor)
+        agendarSalvar()
+    })
+})
+
+$("editor-fixar").addEventListener("click", () => {
+    if (!anotacao) return
+    aplicarFixadaEditor(!anotacao.fixada)
+    agendarSalvar()
+})
+
+$("editor-copiar").addEventListener("click", async () => {
+    const t = $("editor-titulo").value.trim()
+    const x = $("editor-texto").value
+    const txt = t && x ? t + "\n\n" + x : (t || x)
+    try {
+        await navigator.clipboard.writeText(txt)
+        statusEditor("Copiado ✓")
+    } catch (_) {
+        statusEditor("Não foi possível copiar", true)
+    }
+})
+
+$("editor-apagar").addEventListener("click", async () => {
+    if (!anotacao) return
+    if (!confirm("Apagar esta nota? Essa ação não pode ser desfeita.")) return
+    clearTimeout(salvarTimer)
+    precisaSalvar = false
+    while (salvando) await esperar(50)
+    if (anotacao.id) {
+        const { error } = await sb.from("notas").delete().eq("id", anotacao.id)
+        if (error) { statusEditor("Não foi possível apagar", true); return }
+    }
+    await voltarParaLista()
+})
+
+$("btn-voltar-bloco").addEventListener("click", sairDoEditor)
+
+// no celular, ao trocar de app ou bloquear a tela, salva na hora
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden && anotacao) salvarAnotacao()
+})
+
+// Usada pelo Dia a dia: abre uma nota direto no editor
+async function abrirNotaNoBloco(id) {
+    const { data, error } = await sb.from("notas")
+        .select("id, titulo, texto, fixada, cor, dia, hora").eq("id", id).single()
+    if (error || !data) { mostrarMsg($("dias-msg"), "Não foi possível abrir a nota.", "erro"); return }
+    mostrarAbaApp("bloco")
+    abrirEditor(data)
+}
+
+
+// ============================================================
+// DIA A DIA: um dia por vez
+// ============================================================
+function lerRecolhidoHoje() {
+    try { return localStorage.getItem("notas_hoje_recolhido") === "1" } catch (_) { return false }
+}
+
+function salvarRecolhidoHoje(v) {
+    try { localStorage.setItem("notas_hoje_recolhido", v ? "1" : "0") } catch (_) {}
+}
+
+let diaAtual = hojeISO()
+let diaRecolhido = lerRecolhidoHoje()
+
+function somarDias(iso, n) {
+    const [a, m, d] = iso.split("-").map(Number)
+    const x = new Date(a, m - 1, d + n)
+    return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0")
+}
+
+function rotuloDia(iso) {
+    const [a, m, d] = iso.split("-").map(Number)
+    const semana = new Date(a, m - 1, d).toLocaleDateString("pt-BR", { weekday: "long" })
+    const txt = semana + ", " + String(d).padStart(2, "0") + "/" + String(m).padStart(2, "0") + "/" + a
+    return iso === hojeISO() ? "Hoje · " + txt : txt
+}
+
+function atualizarNavDia() {
+    $("dia-rotulo").textContent = rotuloDia(diaAtual)
+    $("dia-proximo").disabled = diaAtual >= hojeISO()
+    $("dia-hoje").style.display = diaAtual === hojeISO() ? "none" : ""
+}
+
+function definirDia(iso) {
+    diaAtual = iso
+    diaRecolhido = iso === hojeISO() ? lerRecolhidoHoje() : false
+    return carregarDias()
+}
+
+function limparDias() {
+    itensDias = []
+    diaAtual = hojeISO()
+    diaRecolhido = lerRecolhidoHoje()
+    $("dias-lista").innerHTML = ""
+    mostrarMsg($("dias-msg"), "")
+}
+
+async function carregarDias() {
+    const dia = diaAtual
+    mostrarMsg($("dias-msg"), "")
+    atualizarNavDia()
+
+    const { data, error } = await sb.from("linha_do_tempo").select("*")
+        .eq("dia", dia)
+        .order("tipo")
+        .order("hora")
+        .order("criado_em")
+        .order("item_id")
+
+    if (dia !== diaAtual) return
+    if (error) { mostrarMsg($("dias-msg"), "Não foi possível carregar o dia a dia.", "erro"); return }
+
+    itensDias = data || []
+    renderDias()
+}
+
+function resumoDia() {
+    const c = { nota: 0, lugar: 0, caixinhas: 0, lancamento: 0 }
+    itensDias.forEach(i => { c[i.tipo] = (c[i.tipo] || 0) + (i.tipo === "caixinhas" ? Number(i.qtd) : 1) })
+    const partes = []
+    if (c.nota) partes.push(c.nota + (c.nota === 1 ? " nota" : " notas"))
+    if (c.lugar) partes.push(c.lugar + (c.lugar === 1 ? " lugar" : " lugares"))
+    if (c.caixinhas) partes.push(c.caixinhas + (c.caixinhas === 1 ? " caixinha" : " caixinhas"))
+    if (c.lancamento) partes.push(c.lancamento + (c.lancamento === 1 ? " lançamento" : " lançamentos"))
+    return partes.length ? partes.join(" · ") : "Nada registrado"
+}
+
+function renderDias() {
+    const lista = $("dias-lista")
+    lista.innerHTML = ""
+
+    const cab = document.createElement("button")
+    cab.type = "button"
+    cab.className = "dia-toggle"
+    cab.setAttribute("aria-expanded", String(!diaRecolhido))
+    cab.textContent = (diaRecolhido ? "▸ " : "▾ ") + resumoDia()
+    cab.addEventListener("click", () => {
+        diaRecolhido = !diaRecolhido
+        if (diaAtual === hojeISO()) salvarRecolhidoHoje(diaRecolhido)
+        renderDias()
+    })
+    lista.appendChild(cab)
+
+    if (diaRecolhido) return
+
+    if (!itensDias.length) {
+        const p = document.createElement("p")
+        p.className = "sub"
+        p.textContent = "Nada registrado neste dia."
+        lista.appendChild(p)
+        return
+    }
+    itensDias.forEach(it => lista.appendChild(criarItemDia(it)))
+}
+
+$("dia-anterior").addEventListener("click", () => definirDia(somarDias(diaAtual, -1)))
+$("dia-proximo").addEventListener("click", () => {
+    if (diaAtual < hojeISO()) definirDia(somarDias(diaAtual, 1))
+})
+$("dia-hoje").addEventListener("click", () => definirDia(hojeISO()))
+
+
+// ---------- Desmarcar todas as caixinhas ----------
+$("btn-desmarcar-todas").addEventListener("click", async () => {
+    if (!metaAberta) return
+    const marcadas = metaAberta.caixinhas.filter(c => c.marcada_em).length
+    if (!marcadas) { mostrarMsg($("meta-msg"), "Não há caixinhas marcadas."); return }
+    if (!confirm("Desmarcar as " + marcadas + " caixinhas marcadas? O progresso volta a zero.")) return
+
+    const { error } = await sb.from("caixinhas")
+        .update({ marcada_em: null })
+        .eq("meta_id", metaAberta.resumo.id)
+        .not("marcada_em", "is", null)
+    if (error) { mostrarMsg($("meta-msg"), "Não foi possível desmarcar as caixinhas.", "erro"); return }
+
+    metaAberta.caixinhas.forEach(c => { c.marcada_em = null })
+    mostrarMsg($("meta-msg"), "")
+    renderDetalheMeta()
 })
