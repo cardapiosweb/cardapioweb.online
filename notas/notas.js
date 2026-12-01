@@ -558,24 +558,23 @@ function renderMetas() {
         const item = document.createElement("div")
         item.className = "meta-item"
 
+        const guardado = Number(m.guardado_centavos)
+        const total = Number(m.valor_total_centavos)
+        item.appendChild(criarAnel(percentual(guardado, total), 64))
+
+        const info = document.createElement("div")
+        info.className = "meta-info"
+
         const titulo = document.createElement("h3")
         titulo.textContent = m.nome
-        item.appendChild(titulo)
+        info.appendChild(titulo)
 
-        const pct = percentual(Number(m.guardado_centavos), Number(m.valor_total_centavos))
         const resumo = document.createElement("p")
         resumo.className = "meta"
-        resumo.textContent = formatarReais(Number(m.guardado_centavos)) + " de "
-            + formatarReais(Number(m.valor_total_centavos)) + " (" + pct + "%) · "
-            + m.marcadas + " de " + m.qtd_caixinhas + " caixinhas"
-        item.appendChild(resumo)
-
-        const prog = document.createElement("div")
-        prog.className = "prog"
-        const barra = document.createElement("div")
-        barra.style.width = pct + "%"
-        prog.appendChild(barra)
-        item.appendChild(prog)
+        resumo.textContent = formatarReais(guardado) + " de " + formatarReais(total)
+            + " · " + m.marcadas + " de " + m.qtd_caixinhas + " caixinhas"
+        info.appendChild(resumo)
+        item.appendChild(info)
 
         item.tabIndex = 0
         item.setAttribute("role", "button")
@@ -605,7 +604,7 @@ async function abrirMeta(id) {
     renderDetalheMeta()
 }
 
-function renderDetalheMeta() {
+function renderDetalheMeta(animarId) {
     if (!metaAberta) return
     const { resumo, caixinhas } = metaAberta
 
@@ -613,12 +612,16 @@ function renderDetalheMeta() {
     const guardado = marcadas.reduce((s, c) => s + Number(c.valor_centavos), 0)
     const total = Number(resumo.valor_total_centavos)
     const pct = percentual(guardado, total)
+    const concluida = marcadas.length === caixinhas.length && caixinhas.length > 0
 
     $("meta-titulo").textContent = resumo.nome
     $("meta-resumo").textContent = formatarReais(guardado) + " de " + formatarReais(total)
-        + " (" + pct + "%) · " + marcadas.length + " de " + caixinhas.length + " caixinhas"
-        + (marcadas.length === caixinhas.length && caixinhas.length > 0 ? " · Meta concluída!" : "")
-    $("meta-barra").style.width = pct + "%"
+        + " · " + marcadas.length + " de " + caixinhas.length + " caixinhas"
+        + (concluida ? " · Meta concluída!" : "")
+
+    const area = $("meta-anel")
+    if (area.firstElementChild) atualizarAnel(area.firstElementChild, pct)
+    else area.appendChild(criarAnel(pct, 132))
 
     const grade = $("meta-grade")
     grade.innerHTML = ""
@@ -626,6 +629,7 @@ function renderDetalheMeta() {
         const b = document.createElement("button")
         b.type = "button"
         b.className = "caixinha" + (c.marcada_em ? " marcada" : "")
+        if (animarId && c.id === animarId && c.marcada_em) b.classList.add("pop-marcou")
 
         const num = document.createElement("strong")
         num.textContent = "#" + c.numero
@@ -644,6 +648,8 @@ function renderDetalheMeta() {
         b.addEventListener("click", () => alternarCaixinha(c))
         grade.appendChild(b)
     })
+
+    if (animarId && concluida) celebrar()
 }
 
 async function alternarCaixinha(c) {
@@ -659,7 +665,8 @@ async function alternarCaixinha(c) {
 
     mostrarMsg($("meta-msg"), "")
     c.marcada_em = novo
-    renderDetalheMeta()
+    if (novo && navigator.vibrate) navigator.vibrate(12)
+    renderDetalheMeta(c.id)
 }
 
 async function voltarParaMetas() {
@@ -784,14 +791,12 @@ function abrirCarteiraDaLinha(dia) {
 
 function criarItemDia(it) {
     const linha = document.createElement("div")
-    linha.className = "dia-item"
+    const tipoCss = it.tipo === "lancamento" ? it.detalhe : it.tipo // entrada | saida | nota | lugar | caixinhas
+    linha.className = "dia-item tipo-" + tipoCss
 
     const ico = document.createElement("span")
     ico.className = "dia-ico"
-    if (it.tipo === "lugar") ico.textContent = "📍"
-    else if (it.tipo === "nota") ico.textContent = "📝"
-    else if (it.tipo === "lancamento") ico.textContent = it.detalhe === "entrada" ? "💰" : "💸"
-    else ico.textContent = "📦"
+    ico.innerHTML = ICONES[tipoCss] || ICONES.caixinhas
     linha.appendChild(ico)
 
     const corpo = document.createElement("div")
@@ -1214,7 +1219,8 @@ function criarCardAnotacao(n) {
     const quando = new Date(n.atualizada_em).toLocaleString("pt-BR",
         { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
     const s = document.createElement("small")
-    s.textContent = (n.fixada ? "📌 " : "") + "Editada em " + quando
+    if (n.fixada) s.appendChild(elIcone("pin"))
+    s.appendChild(document.createTextNode((n.fixada ? " " : "") + "Editada em " + quando))
     card.appendChild(s)
 
     card.addEventListener("click", () => abrirEditor(n))
@@ -1238,15 +1244,21 @@ function renderAnotacoes(termo) {
 
     const temFixadas = anotacoes.some(n => n.fixada)
     let ultimo = null
+    let colunas = null
     anotacoes.forEach(n => {
-        if (temFixadas && n.fixada !== ultimo) {
-            const h = document.createElement("h3")
-            h.className = "anot-grupo"
-            h.textContent = n.fixada ? "Fixadas" : "Outras"
-            lista.appendChild(h)
+        if (!colunas || n.fixada !== ultimo) {
+            if (temFixadas) {
+                const h = document.createElement("h3")
+                h.className = "anot-grupo"
+                h.textContent = n.fixada ? "Fixadas" : "Outras"
+                lista.appendChild(h)
+            }
+            colunas = document.createElement("div")
+            colunas.className = "anot-colunas"
+            lista.appendChild(colunas)
         }
         ultimo = n.fixada
-        lista.appendChild(criarCardAnotacao(n))
+        colunas.appendChild(criarCardAnotacao(n))
     })
 }
 
@@ -1287,7 +1299,8 @@ function aplicarCorEditor(cor) {
 
 function aplicarFixadaEditor(v) {
     anotacao.fixada = v
-    $("editor-fixar").textContent = v ? "📌 Fixada" : "📌 Fixar"
+    $("editor-fixar").innerHTML = ICONES.pin + "<span>" + (v ? "Fixada" : "Fixar") + "</span>"
+    $("editor-fixar").classList.toggle("fixada", v)
 }
 
 function abrirEditor(n) {
@@ -1463,9 +1476,40 @@ function atualizarNavDia() {
     $("dia-rotulo").textContent = rotuloDia(diaAtual)
     $("dia-proximo").disabled = diaAtual >= hojeISO()
     $("dia-hoje").style.display = diaAtual === hojeISO() ? "none" : ""
+    renderFaixaDias()
+}
+
+// Faixa com 7 dias. O dia escolhido sempre aparece nela; hoje é o limite à direita.
+function renderFaixaDias() {
+    const faixa = $("dia-faixa")
+    faixa.innerHTML = ""
+    const hoje = hojeISO()
+    let fim = somarDias(diaAtual, 3)
+    if (fim > hoje) fim = hoje
+
+    for (let i = 6; i >= 0; i--) {
+        const iso = somarDias(fim, -i)
+        const [a, m, d] = iso.split("-").map(Number)
+
+        const b = document.createElement("button")
+        b.type = "button"
+        b.className = (iso === diaAtual ? "sel " : "") + (iso === hoje ? "hoje" : "")
+        b.setAttribute("aria-label", rotuloDia(iso))
+
+        const sem = document.createElement("small")
+        sem.textContent = new Date(a, m - 1, d).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")
+        const num = document.createElement("b")
+        num.textContent = String(d)
+
+        b.appendChild(sem)
+        b.appendChild(num)
+        b.addEventListener("click", () => { if (iso !== diaAtual) definirDia(iso) })
+        faixa.appendChild(b)
+    }
 }
 
 function definirDia(iso) {
+    dirDia = iso > diaAtual ? "dir" : "esq"
     diaAtual = iso
     diaRecolhido = iso === hojeISO() ? lerRecolhidoHoje() : false
     return carregarDias()
@@ -1513,11 +1557,52 @@ function renderDias() {
     const lista = $("dias-lista")
     lista.innerHTML = ""
 
+    // desliza na direção em que o dia mudou
+    lista.classList.remove("desliza-dir", "desliza-esq")
+    if (dirDia) {
+        void lista.offsetWidth
+        lista.classList.add("desliza-" + dirDia)
+        dirDia = ""
+    }
+
+    // totais de dinheiro do dia
+    let entradas = 0, saidas = 0
+    itensDias.forEach(i => {
+        if (i.tipo !== "lancamento") return
+        if (i.detalhe === "entrada") entradas += Number(i.valor_centavos)
+        else saidas += Number(i.valor_centavos)
+    })
+
     const cab = document.createElement("button")
     cab.type = "button"
-    cab.className = "dia-toggle"
+    cab.className = "dia-resumo"
     cab.setAttribute("aria-expanded", String(!diaRecolhido))
-    cab.textContent = (diaRecolhido ? "▸ " : "▾ ") + resumoDia()
+
+    const topo = document.createElement("span")
+    topo.className = "topo"
+    const txt = document.createElement("span")
+    txt.textContent = resumoDia()
+    topo.appendChild(txt)
+    const caixa = document.createElement("span")
+    caixa.innerHTML = '<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'
+    topo.appendChild(caixa.firstChild)
+    cab.appendChild(topo)
+
+    if (entradas || saidas) {
+        const din = document.createElement("span")
+        din.className = "dinheiro"
+        ;[["Entradas", entradas], ["Saídas", saidas]].forEach(([rotulo, valor]) => {
+            if (!valor) return
+            const s = document.createElement("span")
+            s.appendChild(document.createTextNode(rotulo + " "))
+            const b = document.createElement("b")
+            b.textContent = formatarReais(valor)
+            s.appendChild(b)
+            din.appendChild(s)
+        })
+        cab.appendChild(din)
+    }
+
     cab.addEventListener("click", () => {
         diaRecolhido = !diaRecolhido
         if (diaAtual === hojeISO()) salvarRecolhidoHoje(diaRecolhido)
@@ -1534,7 +1619,11 @@ function renderDias() {
         lista.appendChild(p)
         return
     }
-    itensDias.forEach(it => lista.appendChild(criarItemDia(it)))
+
+    const linha = document.createElement("div")
+    linha.className = "linha-tempo"
+    itensDias.forEach(it => linha.appendChild(criarItemDia(it)))
+    lista.appendChild(linha)
 }
 
 $("dia-anterior").addEventListener("click", () => definirDia(somarDias(diaAtual, -1)))
@@ -1619,3 +1708,104 @@ document.addEventListener("focusout", () => {
         if (!campoDeTexto(document.activeElement)) document.body.classList.remove("teclado")
     }, 80)
 })
+
+
+// ============================================================
+// FASE 2: ícones, anel de progresso, comemoração e gestos
+// ============================================================
+const ICONES = {
+    nota: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>',
+    lugar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+    caixinhas: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M3 8l3-4h12l3 4"/><path d="M10 12h4"/></svg>',
+    entrada: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M8 13l4 4 4-4"/></svg>',
+    saida: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 17V7M8 11l4-4 4 4"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3H7l3-3z"/></svg>'
+}
+
+function elIcone(nome) {
+    const s = document.createElement("span")
+    s.className = "ic-inline"
+    s.innerHTML = ICONES[nome]
+    return s
+}
+
+// ---------- Anel de progresso ----------
+function criarAnel(pct, tam) {
+    const raio = (tam - 10) / 2
+    const circ = 2 * Math.PI * raio
+    const c = tam / 2
+
+    const el = document.createElement("div")
+    el.className = "anel"
+    el.style.width = tam + "px"
+    el.style.height = tam + "px"
+    el.dataset.circ = String(circ)
+    el.innerHTML = '<svg width="' + tam + '" height="' + tam + '" viewBox="0 0 ' + tam + " " + tam + '" aria-hidden="true">'
+        + '<circle class="trilho" cx="' + c + '" cy="' + c + '" r="' + raio + '" fill="none" stroke-width="8"/>'
+        + '<circle class="valor" cx="' + c + '" cy="' + c + '" r="' + raio + '" fill="none" stroke-width="8"'
+        + ' stroke-dasharray="' + circ + '" stroke-dashoffset="' + circ + '"/></svg><b></b>'
+
+    const num = el.querySelector("b")
+    num.style.fontSize = tam >= 100 ? "26px" : "14px"
+    num.textContent = pct + "%"
+
+    // dois quadros de espera: assim o anel parte do zero e anima até o valor
+    requestAnimationFrame(() => requestAnimationFrame(() => atualizarAnel(el, pct)))
+    return el
+}
+
+function atualizarAnel(el, pct) {
+    const circ = Number(el.dataset.circ)
+    el.querySelector(".valor").style.strokeDashoffset = String(circ * (1 - pct / 100))
+    el.querySelector("b").textContent = pct + "%"
+}
+
+// ---------- Comemoração ao completar uma meta ----------
+function celebrar() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const cores = ["#2f6f5e", "#5fb59d", "#f2c94c", "#eb8fb0", "#6ea8e8"]
+    for (let i = 0; i < 36; i++) {
+        const p = document.createElement("span")
+        p.className = "confete"
+        p.style.left = Math.random() * 100 + "vw"
+        p.style.background = cores[i % cores.length]
+        p.style.setProperty("--dx", (Math.random() * 120 - 60) + "px")
+        p.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg")
+        p.style.animationDelay = (Math.random() * 0.25) + "s"
+        p.style.animationDuration = (1.3 + Math.random() * 0.9) + "s"
+        document.body.appendChild(p)
+        setTimeout(() => p.remove(), 2800)
+    }
+    if (navigator.vibrate) navigator.vibrate([30, 40, 30])
+}
+
+// ---------- Dia a dia: deslizar para trocar de dia ----------
+let dirDia = "" // direção da última troca de dia ("dir" ou "esq"), usada na animação
+let toqueX = null
+let toqueY = null
+
+$("painel-dias").addEventListener("touchstart", (e) => {
+    toqueX = null
+    if (e.touches.length !== 1) return
+    if (e.target.closest && e.target.closest(".faixa-dias")) return // a faixa rola na horizontal
+    toqueX = e.touches[0].clientX
+    toqueY = e.touches[0].clientY
+}, { passive: true })
+
+$("painel-dias").addEventListener("touchend", (e) => {
+    if (toqueX === null) return
+    const t = e.changedTouches[0]
+    const dx = t.clientX - toqueX
+    const dy = t.clientY - toqueY
+    toqueX = null
+    if (Math.abs(dx) < 70 || Math.abs(dy) > 45) return
+    if (dx > 0) definirDia(somarDias(diaAtual, -1))
+    else if (diaAtual < hojeISO()) definirDia(somarDias(diaAtual, 1))
+}, { passive: true })
+
+// ---------- App instalável ----------
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {})
+    })
+}

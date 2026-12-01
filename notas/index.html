@@ -7,6 +7,12 @@
     <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
     <title>Notas</title>
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Notas">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link rel="icon" type="image/png" href="https://img.icons8.com/?size=100&id=BDnvEWNeH75f&format=png&color=000000">
     <style>
         /* ============ Tokens ============ */
@@ -247,6 +253,78 @@
         @media (prefers-reduced-motion: reduce){
             *,*::before,*::after{animation-duration:.01ms !important;animation-delay:0s !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}
         }
+
+        /* ============ FASE 2 ============ */
+
+        /* Animações mais discretas: itens de lista só aparecem, sem escalonar nem deslizar.
+           O movimento fica para o que você faz: abrir janela, trocar de dia, marcar caixinha. */
+        .lugar,.meta-item,.anot-card,.dia-item,.lanc-item{animation:fade .2s ease-out both;}
+        :is(.lugar,.meta-item,.anot-card,.dia-item,.lanc-item):nth-child(n){animation-delay:0s;}
+
+        /* Ícones */
+        .ic-inline svg,.editor-acoes button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;}
+        .editor-acoes button svg{margin-right:6px;vertical-align:-3px;}
+        .editor-acoes button.fixada{background:var(--acento-suave);border-color:var(--acento);}
+        .editor-acoes button.fixada svg{fill:currentColor;}
+        .mes-nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
+
+        /* Notas em colunas */
+        .anot-colunas{column-count:2;column-gap:10px;}
+        @media (min-width:700px){.anot-colunas{column-count:3;}}
+        .anot-colunas .anot-card{display:inline-block;width:100%;margin-bottom:10px;break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid;}
+        .anot-card h3{overflow-wrap:anywhere;}
+        .anot-card p{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;}
+
+        /* Dia a dia: faixa de dias */
+        .faixa-dias{display:flex;gap:6px;margin:0 0 12px;padding:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+        .faixa-dias::-webkit-scrollbar{display:none;}
+        .faixa-dias button{flex:1 0 42px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 4px;border:1.5px solid var(--linha);border-radius:14px;background:transparent;color:var(--texto);cursor:pointer;transition:transform .12s var(--ease),background .2s,border-color .2s;}
+        .faixa-dias button:active{transform:scale(.94);}
+        .faixa-dias small{font-size:11px;color:var(--suave);text-transform:capitalize;}
+        .faixa-dias b{font-size:16px;font-variant-numeric:tabular-nums;}
+        .faixa-dias button.hoje b::after{content:"";display:block;width:4px;height:4px;margin:2px auto 0;border-radius:50%;background:currentColor;opacity:.55;}
+        .faixa-dias button.sel{background:var(--acento);border-color:var(--acento);color:var(--acento-texto);}
+        .faixa-dias button.sel small{color:inherit;opacity:.85;}
+
+        /* Dia a dia: resumo do dia */
+        .dia-resumo{display:block;width:100%;margin:8px 0 16px;padding:12px 14px;border:0;border-radius:var(--r-md);background:var(--acento-suave);color:var(--texto);text-align:left;cursor:pointer;transition:transform .12s var(--ease);}
+        .dia-resumo:active{transform:scale(.99);}
+        .dia-resumo .topo{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:700;}
+        .dia-resumo .seta{flex:none;width:18px;height:18px;transition:transform .25s var(--ease);}
+        .dia-resumo[aria-expanded="false"] .seta{transform:rotate(-90deg);}
+        .dia-resumo .dinheiro{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px;font-size:13px;color:var(--suave);font-variant-numeric:tabular-nums;}
+        .dia-resumo .dinheiro b{color:var(--texto);}
+
+        /* Dia a dia: linha do tempo */
+        .dia-item{position:relative;gap:12px;margin:0;padding:0 0 12px;border:0;border-radius:0;background:transparent;}
+        .dia-item::before{content:"";position:absolute;left:17px;top:38px;bottom:0;width:2px;border-radius:2px;background:var(--linha);}
+        .dia-item:last-child::before{display:none;}
+        .dia-item .dia-corpo{padding:12px 14px;border:1px solid var(--linha);border-radius:var(--r-md);background:var(--card);}
+        .dia-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+        .tipo-nota .dia-ico{background:var(--n-amarelo);color:var(--n-texto);}
+        .tipo-lugar .dia-ico{background:var(--n-azul);color:var(--n-texto);}
+        .tipo-caixinhas .dia-ico,.tipo-entrada .dia-ico{background:var(--n-verde);color:var(--n-texto);}
+        .tipo-saida .dia-ico{background:var(--n-rosa);color:var(--n-texto);}
+        .desliza-dir{animation:desliza-dir .28s var(--ease);}
+        .desliza-esq{animation:desliza-esq .28s var(--ease);}
+        @keyframes desliza-dir{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+        @keyframes desliza-esq{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+
+        /* Metas: anel de progresso */
+        .meta-item{display:flex;align-items:center;gap:14px;}
+        .meta-info{flex:1;min-width:0;}
+        .anel{position:relative;flex:none;display:grid;place-items:center;}
+        .anel svg{transform:rotate(-90deg);}
+        .anel .trilho{stroke:var(--linha);}
+        .anel .valor{stroke:var(--acento);stroke-linecap:round;transition:stroke-dashoffset .9s var(--ease);}
+        .anel b{position:absolute;font-weight:700;font-variant-numeric:tabular-nums;}
+        .anel-centro{display:flex;justify-content:center;margin:14px 0 6px;}
+
+        /* Metas: caixinha marcada e comemoração */
+        @keyframes marcou{0%{transform:scale(.82)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
+        .caixinha.pop-marcou{animation:marcou .38s var(--ease);}
+        .confete{position:fixed;top:-16px;z-index:90;width:9px;height:14px;border-radius:2px;pointer-events:none;animation:cai 1.8s ease-in forwards;}
+        @keyframes cai{to{transform:translate(var(--dx),108vh) rotate(var(--rot));}}
     </style>
 </head>
 <body>
@@ -310,10 +388,11 @@
             <p class="sub">Seus lugares, caixinhas, notas e movimentações da carteira, dia por dia.</p>
 
             <div class="mes-nav">
-                <button type="button" id="dia-anterior" aria-label="Dia anterior">◀</button>
+                <button type="button" id="dia-anterior" aria-label="Dia anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
                 <strong id="dia-rotulo"></strong>
-                <button type="button" id="dia-proximo" aria-label="Próximo dia">▶</button>
+                <button type="button" id="dia-proximo" aria-label="Próximo dia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
             </div>
+            <div class="faixa-dias" id="dia-faixa" aria-label="Últimos dias"></div>
             <button type="button" class="btn btn-sec btn-auto" id="dia-hoje" style="display:none;margin-bottom:10px;">Voltar para hoje</button>
             <button type="button" class="btn btn-auto so-fab" id="btn-nova-nota">+ Nova nota</button>
             <p class="msg" id="dias-msg" role="status"></p>
@@ -388,7 +467,7 @@
                 <button type="button" class="btn-sair" id="btn-voltar-metas">← Voltar</button>
                 <h1 id="meta-titulo" style="margin-top:14px;"></h1>
                 <p class="sub" id="meta-resumo" style="margin-bottom:6px;"></p>
-                <div class="prog"><div id="meta-barra"></div></div>
+                <div class="anel-centro" id="meta-anel"></div>
                 <p class="msg" id="meta-msg" role="status"></p>
                 <div class="grade" id="meta-grade"></div>
                 <button type="button" class="btn-sair" id="btn-desmarcar-todas" style="margin-top:20px;margin-right:8px;">Desmarcar todas</button>
@@ -407,9 +486,9 @@
             </div>
 
             <div class="mes-nav">
-                <button type="button" id="mes-anterior" aria-label="Mês anterior">◀</button>
+                <button type="button" id="mes-anterior" aria-label="Mês anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
                 <strong id="mes-rotulo"></strong>
-                <button type="button" id="mes-proximo" aria-label="Próximo mês">▶</button>
+                <button type="button" id="mes-proximo" aria-label="Próximo mês"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
             </div>
 
             <div class="saldo-box">
