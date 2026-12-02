@@ -127,6 +127,7 @@ $("btn-sair").addEventListener("click", async () => {
     limparMetas()
     limparDias()
     limparCarteira()
+    limparPonto()
 })
 
 // ---------- App ----------
@@ -512,7 +513,7 @@ function limparMetas() {
 }
 
 // ---------- Abas ----------
-const ABAS_APP = ["lugares", "metas", "dias", "carteira", "bloco"]
+const ABAS_APP = ["lugares", "metas", "dias", "carteira", "bloco", "ponto"]
 
 function mostrarAbaApp(aba) {
     if (aba !== "bloco" && anotacao) sairDoEditor()
@@ -520,12 +521,21 @@ function mostrarAbaApp(aba) {
         $("aba-" + a).classList.toggle("ativa", a === aba)
         $("painel-" + a).style.display = a === aba ? "" : "none"
     })
+    // "Mais" fica marcada quando a aba aberta mora dentro dele
+    $("aba-mais").classList.toggle("ativa", aba === "lugares" || aba === "ponto")
+    $("modal-mais").style.display = "none"
     if (aba === "metas" && !metaAberta) carregarMetas()
     if (aba === "dias") carregarDias()
     if (aba === "carteira") carregarCarteira(true)
     if (aba === "bloco" && !anotacao) carregarAnotacoes(true)
+    if (aba === "ponto") carregarPonto()
 }
 
+$("aba-mais").addEventListener("click", () => { $("modal-mais").style.display = "flex" })
+$("modal-mais").addEventListener("click", (e) => {
+    if (e.target === $("modal-mais")) $("modal-mais").style.display = "none"
+})
+$("aba-ponto").addEventListener("click", () => mostrarAbaApp("ponto"))
 $("aba-lugares").addEventListener("click", () => mostrarAbaApp("lugares"))
 $("aba-metas").addEventListener("click", () => mostrarAbaApp("metas"))
 $("aba-dias").addEventListener("click", () => mostrarAbaApp("dias"))
@@ -1660,7 +1670,8 @@ const ROTULO_FAB = {
     carteira: "Novo lançamento",
     metas: "Nova meta",
     bloco: "Nova nota",
-    lugares: "Novo lugar"
+    lugares: "Novo lugar",
+    ponto: "Nova batida"
 }
 
 function abaAtual() {
@@ -1690,6 +1701,7 @@ $("fab").addEventListener("click", () => {
     else if (aba === "metas") abrirModalMeta()
     else if (aba === "bloco") abrirEditor(null)
     else if (aba === "lugares") abrirModalLugar()
+    else if (aba === "ponto") pontoFab()
 })
 
 // No celular, esconde a barra inferior e o (+) enquanto o teclado está aberto.

@@ -326,6 +326,7 @@
         .confete{position:fixed;top:-16px;z-index:90;width:9px;height:14px;border-radius:2px;pointer-events:none;animation:cai 1.8s ease-in forwards;}
         @keyframes cai{to{transform:translate(var(--dx),108vh) rotate(var(--rot));}}
     </style>
+    <link rel="stylesheet" href="./ponto.css">
 </head>
 <body>
 
@@ -522,6 +523,60 @@
             <div id="lugares-lista"></div>
         </div>
 
+        <!-- Ponto -->
+        <div class="card painel" id="painel-ponto" style="display:none;">
+            <h1>Ponto</h1>
+            <p class="sub">Bata o ponto e acompanhe o banco de horas do ciclo.</p>
+
+            <div class="ponto-topo">
+                <select id="ponto-emprego" aria-label="Emprego"></select>
+                <button type="button" class="btn btn-sec btn-auto" id="ponto-novo-emprego">+ Emprego</button>
+            </div>
+            <p class="msg" id="ponto-msg" role="status"></p>
+
+            <div id="ponto-vazio" style="display:none;">
+                <p class="sub">Você ainda não cadastrou nenhum emprego. Toque em “+ Emprego” para começar.</p>
+            </div>
+
+            <div id="ponto-conteudo" style="display:none;">
+                <div class="saldo-box">
+                    <p class="saldo-rotulo" id="ponto-ciclo-rotulo"></p>
+                    <div class="saldo-linha">
+                        <span class="kpi"><small>Previsto</small><strong id="ponto-c-previsto">00:00</strong></span>
+                        <span class="kpi"><small>Trabalhado</small><strong id="ponto-c-trab">00:00</strong></span>
+                        <span class="kpi"><small>Banco de horas</small><strong id="ponto-c-saldo">00:00</strong></span>
+                    </div>
+                </div>
+
+                <button type="button" class="btn ponto-bater" id="ponto-bater">Bater ponto</button>
+
+                <div class="ponto-dia-cab">
+                    <h2 id="ponto-dia-rotulo"></h2>
+                    <button type="button" class="btn btn-sec btn-auto" id="ponto-hoje" style="display:none;">Hoje</button>
+                </div>
+                <div class="saldo-box">
+                    <div class="saldo-linha">
+                        <span class="kpi"><small>Previsto</small><strong id="ponto-d-previsto">00:00</strong></span>
+                        <span class="kpi"><small>Trabalhado</small><strong id="ponto-d-trab">00:00</strong></span>
+                        <span class="kpi"><small>Saldo do dia</small><strong id="ponto-d-saldo">00:00</strong></span>
+                    </div>
+                </div>
+
+                <div id="ponto-batidas"></div>
+                <div id="ponto-ocorrencias"></div>
+
+                <div class="carteira-botoes">
+                    <button type="button" class="btn btn-sec" id="ponto-nova-batida">+ Batida manual</button>
+                    <button type="button" class="btn btn-sec" id="ponto-nova-ocorrencia">+ Ocorrência</button>
+                </div>
+
+                <h2 class="ponto-sub">Dias do ciclo</h2>
+                <div id="ponto-dias-lista"></div>
+
+                <button type="button" class="btn-sair" id="ponto-apagar-emprego" style="margin-top:20px;">Apagar emprego</button>
+            </div>
+        </div>
+
         <!-- Barra inferior -->
         <nav class="nav-app" aria-label="Seções do app">
             <button type="button" id="aba-bloco">
@@ -540,9 +595,9 @@
                 <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12v4"/><path d="M4 7v10a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14" r="1"/></svg></span>
                 <span>Carteira</span>
             </button>
-            <button type="button" id="aba-lugares">
-                <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
-                <span>Lugares</span>
+            <button type="button" id="aba-mais">
+                <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></span>
+                <span>Mais</span>
             </button>
         </nav>
 
@@ -678,7 +733,99 @@
         </div>
     </div>
 
+    <!-- Modal: Mais -->
+    <div class="modal" id="modal-mais" style="display:none;">
+        <div class="modal-box">
+            <h2>Mais</h2>
+            <button type="button" class="btn btn-sec" id="aba-lugares" style="margin-bottom:8px;">Lugares</button>
+            <button type="button" class="btn btn-sec" id="aba-ponto" style="margin-bottom:calc(16px + env(safe-area-inset-bottom,0px));">Ponto</button>
+        </div>
+    </div>
+
+    <!-- Modal: batida -->
+    <div class="modal" id="modal-batida" style="display:none;">
+        <div class="modal-box">
+            <h2 id="batida-titulo">Nova batida</h2>
+            <form id="form-batida" novalidate>
+                <label for="batida-dia">Dia do turno</label>
+                <input type="date" id="batida-dia" />
+
+                <label for="batida-hora">Horário</label>
+                <input type="time" id="batida-hora" />
+
+                <label class="check"><input type="checkbox" id="batida-seguinte" /> Depois da meia-noite (dia seguinte)</label>
+
+                <p class="msg" id="batida-msg" role="status"></p>
+                <div class="modal-acoes">
+                    <button type="button" class="btn btn-sec" id="batida-cancelar">Cancelar</button>
+                    <button type="submit" class="btn" id="batida-salvar">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: ocorrência -->
+    <div class="modal" id="modal-ocorrencia" style="display:none;">
+        <div class="modal-box">
+            <h2>Nova ocorrência</h2>
+            <form id="form-ocorrencia" novalidate>
+                <label for="ocorrencia-dia">Dia</label>
+                <input type="date" id="ocorrencia-dia" />
+
+                <label for="ocorrencia-tipo">Tipo</label>
+                <select id="ocorrencia-tipo">
+                    <option value="abono">Abono</option>
+                    <option value="atestado">Atestado</option>
+                    <option value="folga">Folga</option>
+                    <option value="feriado">Feriado</option>
+                    <option value="hora_extra_paga">Hora extra paga (P)</option>
+                </select>
+
+                <label for="ocorrencia-obs">Observação</label>
+                <input type="text" id="ocorrencia-obs" maxlength="200" />
+
+                <p class="msg" id="ocorrencia-msg" role="status"></p>
+                <div class="modal-acoes">
+                    <button type="button" class="btn btn-sec" id="ocorrencia-cancelar">Cancelar</button>
+                    <button type="submit" class="btn" id="ocorrencia-salvar">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: novo emprego -->
+    <div class="modal" id="modal-emprego" style="display:none;">
+        <div class="modal-box">
+            <h2>Novo emprego</h2>
+            <form id="form-emprego" novalidate>
+                <label for="emprego-nome">Nome</label>
+                <input type="text" id="emprego-nome" maxlength="60" placeholder="Ex: Meu emprego" />
+
+                <label for="emprego-inicio">O ciclo começa no dia</label>
+                <input type="number" id="emprego-inicio" min="1" max="28" inputmode="numeric" value="16" />
+
+                <p class="sub" style="margin-bottom:8px;">Jornada de cada dia da semana (HH:MM). Deixe 00:00 nos dias de folga.</p>
+                <div class="ponto-cargas">
+                    <div><label for="ponto-carga-0">Domingo</label><input type="text" id="ponto-carga-0" value="00:00" maxlength="5" inputmode="numeric" /></div>
+                    <div><label for="ponto-carga-1">Segunda</label><input type="text" id="ponto-carga-1" value="09:00" maxlength="5" inputmode="numeric" /></div>
+                    <div><label for="ponto-carga-2">Terça</label><input type="text" id="ponto-carga-2" value="09:00" maxlength="5" inputmode="numeric" /></div>
+                    <div><label for="ponto-carga-3">Quarta</label><input type="text" id="ponto-carga-3" value="09:00" maxlength="5" inputmode="numeric" /></div>
+                    <div><label for="ponto-carga-4">Quinta</label><input type="text" id="ponto-carga-4" value="09:00" maxlength="5" inputmode="numeric" /></div>
+                    <div><label for="ponto-carga-5">Sexta</label><input type="text" id="ponto-carga-5" value="08:00" maxlength="5" inputmode="numeric" /></div>
+                    <div><label for="ponto-carga-6">Sábado</label><input type="text" id="ponto-carga-6" value="00:00" maxlength="5" inputmode="numeric" /></div>
+                </div>
+
+                <p class="msg" id="emprego-msg" role="status"></p>
+                <div class="modal-acoes">
+                    <button type="button" class="btn btn-sec" id="emprego-cancelar">Cancelar</button>
+                    <button type="submit" class="btn" id="emprego-salvar">Criar emprego</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script src="./notas.js"></script>
+    <script src="./ponto.js"></script>
 </body>
 </html>
