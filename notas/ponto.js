@@ -1,0 +1,516 @@
+// ============================================================
+// PONTO (ponto eletrônico), Fase 1
+// Carregado DEPOIS do notas.js (script comum, sem type="module").
+// Usa o que já existe lá: $, sb, mostrarMsg, criarBotao, hojeISO,
+// somarDias, somarMeses, formatarData, rotuloDia, horaAgora.
+// Todos os totais vêm do banco (ponto_dias e ponto_total).
+// ============================================================
+const PONTO_TIPOS = {
+    abono: "Abono",
+    atestado: "Atestado",
+    folga: "Folga",
+    feriado: "Feriado",
+    hora_extra_paga: "Hora extra paga (P)"
+}
+
+let pontoEmpregos = []
+let pontoEmpregoId = null
+let pontoDia = hojeISO()
+let pontoBatidas = [] // batidas do dia escolhido, de hoje e de ontem
+let pontoToken = 0
+let pontoBatidaEditando = null
+
+function pad2(n) { return String(n).padStart(2, "0") }
+
+// minutos -> "09:00" (ou "+01:30" / "-00:20" com sinal)
+function pontoHora(min, comSinal) {
+    const a = Math.abs(min)
+    const t = pad2(Math.floor(a / 60)) + ":" + pad2(a % 60)
+    if (!comSinal) return t
+    return min < 0 ? "-" + t : (min > 0 ? "+" + t : t)
+}
+
+// "09:00" -> 540 ; vazio -> 0 ; inválido -> null
+function pontoMinutos(txt) {
+    if (!txt) return 0
+    const m = /^(\d{1,2}):(\d{2})$/.exec(txt)
+    if (!m) return null
+    const v = Number(m[1]) * 60 + Number(m[2])
+    return v > 1440 ? null : v
+}
+
+function pontoMarcarSaldo(el, min) {
+    el.classList.toggle("saldo-neg", min < 0)
+    el.classList.toggle("saldo-pos", min > 0)
+}
+
+function pontoRotuloCurto(iso) {
+    const [a, m, d] = iso.split("-").map(Number)
+    const s = new Date(a, m - 1, d).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")
+    return pad2(d) + "/" + pad2(m) + " · " + s
+}
+
+// Ciclo que contém a data "ref". f = dia em que o ciclo começa (1 = mês cheio; 16 = de 16 a 15).
+function pontoPeriodo(f, ref) {
+    const mes = ref.slice(0, 7) + "-01"
+    const d = Number(ref.slice(8, 10))
+    if (f === 1) return { ini: mes, fim: somarDias(somarMeses(mes, 1), -1) }
+    const mesIniCiclo = d >= f ? mes : somarMeses(mes, -1)
+    const ini = mesIniCiclo.slice(0, 7) + "-" + pad2(f)
+    const prox = somarMeses(mesIniCiclo, 1).slice(0, 7) + "-" + pad2(f)
+    return { ini, fim: somarDias(prox, -1) }
+}
+
+function pontoTs(b) {
+    const [a, m, d] = b.dia.split("-").map(Number)
+    const [h, mi] = b.hora.split(":").map(Number)
+    return new Date(a, m - 1, d + (b.dia_seguinte ? 1 : 0), h, mi, 0).getTime()
+}
+
+// Decide onde a próxima batida vai. Se ontem ficou uma entrada aberta (número
+// ímpar de batidas) e a última foi há menos de 16 h, a batida continua o turno
+// de ontem, marcada como "dia seguinte". Isso cobre turno que passa da meia-noite.
+function pontoAlvo(bat) {
+    const hoje = hojeISO()
+    const ontem = somarDias(hoje, -1)
+    const deHoje = bat.filter(b => b.dia === hoje)
+    const deOntem = bat.filter(b => b.dia === ontem)
+    if (!deHoje.length && deOntem.length % 2 === 1) {
+        const ultima = Math.max(...deOntem.map(pontoTs))
+        if (Date.now() - ultima < 16 * 3600 * 1000) return { dia: ontem, seguinte: true, n: deOntem.length }
+    }
+    return { dia: hoje, seguinte: false, n: deHoje.length }
+}
+
+function limparPonto() {
+    pontoToken++
+    pontoEmpregos = []
+    pontoEmpregoId = null
+    pontoDia = hojeISO()
+    pontoBatidas = []
+    $("ponto-emprego").innerHTML = ""
+    $("ponto-batidas").innerHTML = ""
+    $("ponto-ocorrencias").innerHTML = ""
+    $("ponto-dias-lista").innerHTML = ""
+    $("ponto-conteudo").style.display = "none"
+    $("ponto-vazio").style.display = "none"
+    mostrarMsg($("ponto-msg"), "")
+}
+
+function renderPontoEmpregos() {
+    const sel = $("ponto-emprego")
+    sel.innerHTML = ""
+    pontoEmpregos.forEach(e => {
+        const op = document.createElement("option")
+        op.value = e.id
+        op.textContent = e.nome
+        sel.appendChild(op)
+    })
+    if (pontoEmpregoId) sel.value = pontoEmpregoId
+    sel.style.display = pontoEmpregos.length ? "" : "none"
+}
+
+async function carregarPonto() {
+    const token = ++pontoToken
+    mostrarMsg($("ponto-msg"), "")
+
+    const re = await sb.from("ponto_empregos").select("id, nome, fechamento_dia").order("created_at")
+    if (token !== pontoToken) return
+    if (re.error) { mostrarMsg($("ponto-msg"), "Não foi possível carregar seus empregos.", "erro"); return }
+
+    pontoEmpregos = re.data || []
+    if (!pontoEmpregos.some(e => e.id === pontoEmpregoId)) {
+        pontoEmpregoId = pontoEmpregos.length ? pontoEmpregos[0].id : null
+    }
+    renderPontoEmpregos()
+
+    const vazio = !pontoEmpregoId
+    $("ponto-vazio").style.display = vazio ? "" : "none"
+    $("ponto-conteudo").style.display = vazio ? "none" : ""
+    if (vazio) return
+
+    const emp = pontoEmpregos.find(e => e.id === pontoEmpregoId)
+    const hoje = hojeISO()
+    const ontem = somarDias(hoje, -1)
+    const per = pontoPeriodo(emp.fechamento_dia, hoje)
+    if (pontoDia < per.ini || pontoDia > hoje) pontoDia = hoje
+    const dias = [...new Set([pontoDia, hoje, ontem])]
+
+    const [rd, rt, rb, ro] = await Promise.all([
+        sb.rpc("ponto_dias", { p_emprego: emp.id, p_inicio: per.ini, p_fim: hoje }),
+        sb.rpc("ponto_total", { p_emprego: emp.id, p_inicio: per.ini, p_fim: hoje }),
+        sb.from("ponto_batidas").select("id, dia, hora, dia_seguinte")
+            .eq("emprego_id", emp.id).in("dia", dias)
+            .order("dia").order("dia_seguinte").order("hora"),
+        sb.from("ponto_ocorrencias").select("id, tipo, observacao")
+            .eq("emprego_id", emp.id).eq("dia", pontoDia).order("created_at")
+    ])
+    if (token !== pontoToken) return
+    if (rd.error || rt.error || rb.error || ro.error) {
+        mostrarMsg($("ponto-msg"), "Não foi possível carregar o ponto.", "erro")
+        return
+    }
+
+    pontoBatidas = rb.data || []
+    const linhas = rd.data || []
+    const tot = (rt.data && rt.data[0]) || { previsto_min: 0, trabalhado_min: 0, saldo_banco_min: 0 }
+
+    // ciclo
+    $("ponto-ciclo-rotulo").textContent = "Ciclo de " + formatarData(per.ini).slice(0, 5)
+        + " a " + formatarData(per.fim).slice(0, 5) + " (contado até hoje)"
+    $("ponto-c-previsto").textContent = pontoHora(tot.previsto_min)
+    $("ponto-c-trab").textContent = pontoHora(tot.trabalhado_min)
+    $("ponto-c-saldo").textContent = pontoHora(tot.saldo_banco_min, true)
+    pontoMarcarSaldo($("ponto-c-saldo"), tot.saldo_banco_min)
+
+    // botão de bater
+    const alvo = pontoAlvo(pontoBatidas)
+    $("ponto-bater").textContent = "Bater ponto · " + (alvo.n % 2 === 0 ? "Entrada" : "Saída")
+        + (alvo.seguinte ? " (turno de ontem)" : "")
+
+    // dia escolhido
+    $("ponto-dia-rotulo").textContent = rotuloDia(pontoDia)
+    $("ponto-hoje").style.display = pontoDia === hoje ? "none" : ""
+    const dl = linhas.find(l => l.dia === pontoDia)
+    const prev = dl ? dl.previsto_min : 0
+    const trab = dl ? dl.trabalhado_min : 0
+    const saldo = dl ? dl.saldo_min : 0
+    $("ponto-d-previsto").textContent = pontoHora(prev)
+    $("ponto-d-trab").textContent = pontoHora(trab)
+    $("ponto-d-saldo").textContent = pontoHora(saldo, true) + (dl && dl.paga ? " (P)" : "")
+    pontoMarcarSaldo($("ponto-d-saldo"), saldo)
+
+    renderPontoBatidas()
+    renderPontoOcorrencias(ro.data || [])
+    renderPontoDias(linhas)
+}
+
+function renderPontoBatidas() {
+    const lista = $("ponto-batidas")
+    lista.innerHTML = ""
+    const doDia = pontoBatidas.filter(b => b.dia === pontoDia)
+
+    if (!doDia.length) {
+        const p = document.createElement("p")
+        p.className = "sub"
+        p.textContent = "Nenhuma batida neste dia."
+        lista.appendChild(p)
+        return
+    }
+
+    doDia.forEach((b, i) => {
+        const item = document.createElement("div")
+        item.className = "lanc-item"
+
+        const topo = document.createElement("div")
+        topo.className = "lanc-topo"
+        const rot = document.createElement("strong")
+        rot.textContent = (i % 2 === 0 ? "Entrada" : "Saída")
+        topo.appendChild(rot)
+        const h = document.createElement("span")
+        h.className = "lanc-valor"
+        h.textContent = b.hora.slice(0, 5)
+        topo.appendChild(h)
+        item.appendChild(topo)
+
+        if (b.dia_seguinte) {
+            const m = document.createElement("p")
+            m.className = "meta"
+            m.textContent = "Depois da meia-noite (dia seguinte)"
+            item.appendChild(m)
+        }
+
+        item.appendChild(criarBotao("Editar", () => abrirModalBatida(b)))
+        item.appendChild(criarBotao("Apagar", async () => {
+            if (!confirm("Apagar esta batida?")) return
+            const { error } = await sb.from("ponto_batidas").delete().eq("id", b.id)
+            if (error) { mostrarMsg($("ponto-msg"), "Não foi possível apagar a batida.", "erro"); return }
+            await carregarPonto()
+        }))
+        lista.appendChild(item)
+    })
+}
+
+function renderPontoOcorrencias(lista) {
+    const box = $("ponto-ocorrencias")
+    box.innerHTML = ""
+    lista.forEach(o => {
+        const item = document.createElement("div")
+        item.className = "lanc-item"
+
+        const rot = document.createElement("strong")
+        rot.textContent = PONTO_TIPOS[o.tipo] || o.tipo
+        item.appendChild(rot)
+
+        if (o.observacao) {
+            const m = document.createElement("p")
+            m.className = "meta"
+            m.textContent = o.observacao
+            item.appendChild(m)
+        }
+
+        item.appendChild(criarBotao("Apagar", async () => {
+            if (!confirm("Apagar esta ocorrência?")) return
+            const { error } = await sb.from("ponto_ocorrencias").delete().eq("id", o.id)
+            if (error) { mostrarMsg($("ponto-msg"), "Não foi possível apagar a ocorrência.", "erro"); return }
+            await carregarPonto()
+        }))
+        box.appendChild(item)
+    })
+}
+
+function renderPontoDias(linhas) {
+    const lista = $("ponto-dias-lista")
+    lista.innerHTML = ""
+
+    // só dias com alguma coisa: carga prevista, batidas ou ocorrências
+    const uteis = linhas.filter(l => l.previsto_min > 0 || l.batidas > 0 || l.ocorrencias.length > 0)
+        .sort((a, b) => (a.dia < b.dia ? 1 : -1))
+
+    if (!uteis.length) {
+        const p = document.createElement("p")
+        p.className = "sub"
+        p.textContent = "Nenhum dia com jornada neste ciclo ainda."
+        lista.appendChild(p)
+        return
+    }
+
+    uteis.forEach(l => {
+        const item = document.createElement("div")
+        item.className = "lanc-item ponto-linha" + (l.dia === pontoDia ? " sel" : "")
+        item.tabIndex = 0
+        item.setAttribute("role", "button")
+
+        const topo = document.createElement("div")
+        topo.className = "lanc-topo"
+        const d = document.createElement("strong")
+        d.textContent = pontoRotuloCurto(l.dia)
+        topo.appendChild(d)
+        const s = document.createElement("span")
+        s.className = "lanc-valor " + (l.saldo_min < 0 ? "saida" : (l.saldo_min > 0 ? "entrada" : ""))
+        s.textContent = pontoHora(l.saldo_min, true) + (l.paga ? " P" : "")
+        topo.appendChild(s)
+        item.appendChild(topo)
+
+        const partes = ["Trabalhado " + pontoHora(l.trabalhado_min) + " de " + pontoHora(l.previsto_min)]
+        l.ocorrencias.forEach(t => partes.push(PONTO_TIPOS[t] || t))
+        const m = document.createElement("p")
+        m.className = "meta"
+        m.textContent = partes.join(" · ")
+        item.appendChild(m)
+
+        const abrir = () => { pontoDia = l.dia; carregarPonto() }
+        item.addEventListener("click", abrir)
+        item.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir() }
+        })
+        lista.appendChild(item)
+    })
+}
+
+// ---------- Eventos da tela ----------
+$("ponto-emprego").addEventListener("change", () => {
+    pontoEmpregoId = $("ponto-emprego").value
+    pontoDia = hojeISO()
+    carregarPonto()
+})
+
+$("ponto-hoje").addEventListener("click", () => {
+    pontoDia = hojeISO()
+    carregarPonto()
+})
+
+$("ponto-bater").addEventListener("click", async () => {
+    if (!pontoEmpregoId) return
+    const botao = $("ponto-bater")
+    botao.disabled = true
+    const alvo = pontoAlvo(pontoBatidas)
+    const hora = horaAgora()
+    const { error } = await sb.from("ponto_batidas").insert({
+        emprego_id: pontoEmpregoId,
+        dia: alvo.dia,
+        hora,
+        dia_seguinte: alvo.seguinte
+    })
+    botao.disabled = false
+
+    if (error) {
+        mostrarMsg($("ponto-msg"), error.message && error.message.includes("Limite")
+            ? error.message : "Não foi possível registrar a batida.", "erro")
+        return
+    }
+    if (navigator.vibrate) navigator.vibrate(15)
+    pontoDia = hojeISO()
+    await carregarPonto()
+    mostrarMsg($("ponto-msg"), "Batida registrada às " + hora + ".", "ok")
+})
+
+$("ponto-nova-batida").addEventListener("click", () => abrirModalBatida(null))
+$("ponto-nova-ocorrencia").addEventListener("click", abrirModalOcorrencia)
+$("ponto-novo-emprego").addEventListener("click", abrirModalEmprego)
+
+$("ponto-apagar-emprego").addEventListener("click", async () => {
+    const emp = pontoEmpregos.find(e => e.id === pontoEmpregoId)
+    if (!emp) return
+    if (!confirm("Apagar o emprego “" + emp.nome + "” com todas as batidas e ocorrências? Essa ação não pode ser desfeita.")) return
+    const { error } = await sb.from("ponto_empregos").delete().eq("id", emp.id)
+    if (error) { mostrarMsg($("ponto-msg"), "Não foi possível apagar o emprego.", "erro"); return }
+    pontoEmpregoId = null
+    await carregarPonto()
+})
+
+// Usada pelo botão flutuante (+)
+function pontoFab() {
+    if (!pontoEmpregoId) abrirModalEmprego()
+    else abrirModalBatida(null)
+}
+
+// ---------- Modal: batida manual ----------
+function abrirModalBatida(b) {
+    pontoBatidaEditando = b ? b.id : null
+    $("form-batida").reset()
+    mostrarMsg($("batida-msg"), "")
+    $("batida-titulo").textContent = b ? "Editar batida" : "Nova batida"
+    $("batida-dia").value = b ? b.dia : pontoDia
+    $("batida-hora").value = b ? b.hora.slice(0, 5) : horaAgora()
+    $("batida-seguinte").checked = b ? !!b.dia_seguinte : false
+    $("modal-batida").style.display = "flex"
+    $("batida-hora").focus()
+}
+
+function fecharModalBatida() {
+    $("modal-batida").style.display = "none"
+    pontoBatidaEditando = null
+}
+
+$("batida-cancelar").addEventListener("click", fecharModalBatida)
+$("modal-batida").addEventListener("click", (e) => {
+    if (e.target === $("modal-batida")) fecharModalBatida()
+})
+
+$("form-batida").addEventListener("submit", async (e) => {
+    e.preventDefault()
+    const msg = $("batida-msg")
+    const botao = $("batida-salvar")
+    const dia = $("batida-dia").value
+    const hora = $("batida-hora").value
+    const seguinte = $("batida-seguinte").checked
+
+    if (!dia) { mostrarMsg(msg, "Escolha o dia do turno.", "erro"); return }
+    if (!hora) { mostrarMsg(msg, "Informe o horário.", "erro"); return }
+    if (!pontoEmpregoId) { mostrarMsg(msg, "Cadastre um emprego primeiro.", "erro"); return }
+
+    botao.disabled = true
+    const { error } = pontoBatidaEditando
+        ? await sb.from("ponto_batidas").update({ dia, hora, dia_seguinte: seguinte }).eq("id", pontoBatidaEditando)
+        : await sb.from("ponto_batidas").insert({ emprego_id: pontoEmpregoId, dia, hora, dia_seguinte: seguinte })
+    botao.disabled = false
+
+    if (error) {
+        mostrarMsg(msg, error.message && error.message.includes("Limite")
+            ? error.message : "Não foi possível salvar a batida.", "erro")
+        return
+    }
+    fecharModalBatida()
+    pontoDia = dia
+    await carregarPonto()
+})
+
+// ---------- Modal: ocorrência ----------
+function abrirModalOcorrencia() {
+    $("form-ocorrencia").reset()
+    mostrarMsg($("ocorrencia-msg"), "")
+    $("ocorrencia-dia").value = pontoDia
+    $("modal-ocorrencia").style.display = "flex"
+}
+
+function fecharModalOcorrencia() {
+    $("modal-ocorrencia").style.display = "none"
+}
+
+$("ocorrencia-cancelar").addEventListener("click", fecharModalOcorrencia)
+$("modal-ocorrencia").addEventListener("click", (e) => {
+    if (e.target === $("modal-ocorrencia")) fecharModalOcorrencia()
+})
+
+$("form-ocorrencia").addEventListener("submit", async (e) => {
+    e.preventDefault()
+    const msg = $("ocorrencia-msg")
+    const botao = $("ocorrencia-salvar")
+    const dia = $("ocorrencia-dia").value
+    const tipo = $("ocorrencia-tipo").value
+    const observacao = $("ocorrencia-obs").value.trim() || null
+
+    if (!dia) { mostrarMsg(msg, "Escolha o dia.", "erro"); return }
+    if (!pontoEmpregoId) { mostrarMsg(msg, "Cadastre um emprego primeiro.", "erro"); return }
+
+    botao.disabled = true
+    const { error } = await sb.from("ponto_ocorrencias").insert({ emprego_id: pontoEmpregoId, dia, tipo, observacao })
+    botao.disabled = false
+
+    if (error) {
+        mostrarMsg(msg, error.code === "23505"
+            ? "Essa ocorrência já está registrada neste dia."
+            : "Não foi possível salvar a ocorrência.", "erro")
+        return
+    }
+    fecharModalOcorrencia()
+    pontoDia = dia
+    await carregarPonto()
+})
+
+// ---------- Modal: novo emprego (jornada semanal fixa) ----------
+function abrirModalEmprego() {
+    $("form-emprego").reset()
+    mostrarMsg($("emprego-msg"), "")
+    $("modal-emprego").style.display = "flex"
+    $("emprego-nome").focus()
+}
+
+function fecharModalEmprego() {
+    $("modal-emprego").style.display = "none"
+}
+
+$("emprego-cancelar").addEventListener("click", fecharModalEmprego)
+$("modal-emprego").addEventListener("click", (e) => {
+    if (e.target === $("modal-emprego")) fecharModalEmprego()
+})
+
+$("form-emprego").addEventListener("submit", async (e) => {
+    e.preventDefault()
+    const msg = $("emprego-msg")
+    const botao = $("emprego-salvar")
+
+    const nome = $("emprego-nome").value.trim()
+    const inicio = parseInt($("emprego-inicio").value, 10)
+    if (!nome) { mostrarMsg(msg, "Dê um nome ao emprego.", "erro"); return }
+    if (!inicio || inicio < 1 || inicio > 28) { mostrarMsg(msg, "O ciclo deve começar entre o dia 1 e o dia 28.", "erro"); return }
+
+    // 7 posições, começando no domingo (a âncora é o último domingo)
+    const cargas = []
+    for (let i = 0; i < 7; i++) {
+        const v = pontoMinutos($("ponto-carga-" + i).value)
+        if (v === null) { mostrarMsg(msg, "Confira a carga de horas dos dias da semana.", "erro"); return }
+        cargas.push(v)
+    }
+    const ancora = somarDias(hojeISO(), -new Date().getDay())
+
+    botao.disabled = true
+    const { data, error } = await sb.rpc("criar_ponto_emprego", {
+        p_nome: nome,
+        p_ancora: ancora,
+        p_fechamento_dia: inicio,
+        p_cargas: cargas
+    })
+    botao.disabled = false
+
+    if (error) {
+        mostrarMsg(msg, error.message && error.message.includes("Limite")
+            ? error.message : "Não foi possível criar o emprego. Confira os campos.", "erro")
+        return
+    }
+    fecharModalEmprego()
+    pontoEmpregoId = data
+    pontoDia = hojeISO()
+    await carregarPonto()
+})

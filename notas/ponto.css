@@ -1,0 +1,14 @@
+/* ============ Ponto ============ */
+.ponto-topo{display:flex;gap:8px;margin:12px 0 6px;}
+.ponto-topo select{flex:1;min-width:0;margin-bottom:0;}
+.ponto-topo button{flex:none;}
+.ponto-bater{min-height:64px;margin:4px 0 12px;font-size:17px;}
+.ponto-dia-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 0 8px;}
+.ponto-dia-cab h2,.ponto-sub{margin:0;font-size:16px;}
+.ponto-sub{margin:20px 0 8px;}
+.ponto-linha{cursor:pointer;transition:transform .12s var(--ease),background .2s,border-color .2s;}
+.ponto-linha:active{transform:scale(.985);}
+.ponto-linha.sel{border-color:var(--acento);background:var(--acento-suave);}
+.saldo-pos{color:var(--acento);}
+.saldo-neg{color:var(--erro);}
+.ponto-cargas{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;}
