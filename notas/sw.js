@@ -1,8 +1,7 @@
-const CACHE = "notas-v1"
-const ARQUIVOS = ["./", "./index.html", "./notas.js"]
+const CACHE = "notas-v2"
 
-self.addEventListener("install", (e) => {
-    e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()))
+self.addEventListener("install", () => {
+    self.skipWaiting()
 })
 
 self.addEventListener("activate", (e) => {
@@ -13,6 +12,8 @@ self.addEventListener("activate", (e) => {
     )
 })
 
+// Sempre tenta a rede primeiro (assim as atualizações chegam na hora).
+// Se estiver sem internet, usa a última cópia guardada.
 self.addEventListener("fetch", (e) => {
     const req = e.request
     if (req.method !== "GET") return
@@ -27,6 +28,6 @@ self.addEventListener("fetch", (e) => {
                 }
                 return res
             })
-            .catch(() => caches.match(req).then(r => r || caches.match("./index.html")))
+            .catch(() => caches.match(req).then(r => r || caches.match("./")))
     )
 })
