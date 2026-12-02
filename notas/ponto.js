@@ -460,8 +460,20 @@ $("form-ocorrencia").addEventListener("submit", async (e) => {
 })
 
 // ---------- Modal: novo emprego (jornada semanal fixa) ----------
+// O horário de cada dia só fica ativo se a caixinha do dia estiver marcada.
+function pontoSincronizarDias() {
+    for (let i = 0; i < 7; i++) {
+        $("ponto-carga-" + i).disabled = !$("ponto-dia-" + i).checked
+    }
+}
+
+for (let i = 0; i < 7; i++) {
+    $("ponto-dia-" + i).addEventListener("change", pontoSincronizarDias)
+}
+
 function abrirModalEmprego() {
     $("form-emprego").reset()
+    pontoSincronizarDias()
     mostrarMsg($("emprego-msg"), "")
     $("modal-emprego").style.display = "flex"
     $("emprego-nome").focus()
@@ -486,13 +498,16 @@ $("form-emprego").addEventListener("submit", async (e) => {
     if (!nome) { mostrarMsg(msg, "Dê um nome ao emprego.", "erro"); return }
     if (!inicio || inicio < 1 || inicio > 28) { mostrarMsg(msg, "O ciclo deve começar entre o dia 1 e o dia 28.", "erro"); return }
 
-    // 7 posições, começando no domingo (a âncora é o último domingo)
+    // 7 posições, começando no domingo (a âncora é o último domingo).
+    // Dia desmarcado = folga (0 minutos).
     const cargas = []
     for (let i = 0; i < 7; i++) {
+        if (!$("ponto-dia-" + i).checked) { cargas.push(0); continue }
         const v = pontoMinutos($("ponto-carga-" + i).value)
-        if (v === null) { mostrarMsg(msg, "Confira a carga de horas dos dias da semana.", "erro"); return }
+        if (!v) { mostrarMsg(msg, "Informe as horas dos dias marcados.", "erro"); return }
         cargas.push(v)
     }
+    if (!cargas.some(v => v > 0)) { mostrarMsg(msg, "Marque pelo menos um dia de trabalho.", "erro"); return }
     const ancora = somarDias(hojeISO(), -new Date().getDay())
 
     botao.disabled = true

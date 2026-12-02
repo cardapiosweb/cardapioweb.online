@@ -804,15 +804,15 @@
                 <label for="emprego-inicio">O ciclo começa no dia</label>
                 <input type="number" id="emprego-inicio" min="1" max="28" inputmode="numeric" value="16" />
 
-                <p class="sub" style="margin-bottom:8px;">Jornada de cada dia da semana (HH:MM). Deixe 00:00 nos dias de folga.</p>
+                <p class="sub" style="margin-bottom:8px;">Marque os dias em que você trabalha e informe as horas de cada um.</p>
                 <div class="ponto-cargas">
-                    <div><label for="ponto-carga-0">Domingo</label><input type="text" id="ponto-carga-0" value="00:00" maxlength="5" inputmode="numeric" /></div>
-                    <div><label for="ponto-carga-1">Segunda</label><input type="text" id="ponto-carga-1" value="09:00" maxlength="5" inputmode="numeric" /></div>
-                    <div><label for="ponto-carga-2">Terça</label><input type="text" id="ponto-carga-2" value="09:00" maxlength="5" inputmode="numeric" /></div>
-                    <div><label for="ponto-carga-3">Quarta</label><input type="text" id="ponto-carga-3" value="09:00" maxlength="5" inputmode="numeric" /></div>
-                    <div><label for="ponto-carga-4">Quinta</label><input type="text" id="ponto-carga-4" value="09:00" maxlength="5" inputmode="numeric" /></div>
-                    <div><label for="ponto-carga-5">Sexta</label><input type="text" id="ponto-carga-5" value="08:00" maxlength="5" inputmode="numeric" /></div>
-                    <div><label for="ponto-carga-6">Sábado</label><input type="text" id="ponto-carga-6" value="00:00" maxlength="5" inputmode="numeric" /></div>
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-0" /> Domingo</label><input type="time" id="ponto-carga-0" value="07:00" aria-label="Horas de domingo" /></div>
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-1" checked /> Segunda</label><input type="time" id="ponto-carga-1" value="07:00" aria-label="Horas de segunda" /></div>
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-2" checked /> Terça</label><input type="time" id="ponto-carga-2" value="07:00" aria-label="Horas de terça" /></div>
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-3" checked /> Quarta</label><input type="time" id="ponto-carga-3" value="07:00" aria-label="Horas de quarta" /></div>
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-4" checked /> Quinta</label><input type="time" id="ponto-carga-4" value="07:00" aria-label="Horas de quinta" /></div>
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-5" checked /> Sexta</label><input type="time" id="ponto-carga-5" value="07:00" aria-label="Horas de sexta" /></div>
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-6" /> Sábado</label><input type="time" id="ponto-carga-6" value="07:00" aria-label="Horas de sábado" /></div>
                 </div>
 
                 <p class="msg" id="emprego-msg" role="status"></p>

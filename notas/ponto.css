@@ -12,3 +12,6 @@
 .saldo-pos{color:var(--acento);}
 .saldo-neg{color:var(--erro);}
 .ponto-cargas{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;}
+.ponto-dia .check{margin-bottom:6px;font-weight:600;}
+.ponto-dia input[type=time]{margin-bottom:12px;}
+.ponto-dia input[type=time]:disabled{opacity:.4;}
