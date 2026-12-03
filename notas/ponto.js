@@ -94,6 +94,9 @@ function limparPonto() {
     $("ponto-dias-lista").innerHTML = ""
     $("ponto-folha").innerHTML = ""
     $("ponto-extrato-ciclo").innerHTML = ""
+    $("ponto-dinheiro-corpo").innerHTML = ""
+    $("ponto-valores-tabela").innerHTML = ""
+    pontoMostrarAba("dia")
     $("ponto-conteudo").style.display = "none"
     $("ponto-vazio").style.display = "none"
     mostrarMsg($("ponto-msg"), "")
@@ -880,9 +883,6 @@ window.addEventListener("afterprint", () => {
     if (!document.body.classList.contains("imprimindo")) return
     document.body.classList.remove("imprimindo")
     $("ponto-folha").innerHTML = ""
-    $("ponto-dinheiro-corpo").innerHTML = ""
-    $("ponto-valores-tabela").innerHTML = ""
-    pontoMostrarAba("dia")
     if (pontoTituloOriginal) document.title = pontoTituloOriginal
 })
 
