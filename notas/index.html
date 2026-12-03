@@ -573,6 +573,12 @@
                 <h2 class="ponto-sub">Dias do ciclo</h2>
                 <div id="ponto-dias-lista"></div>
 
+                <h2 class="ponto-sub">Salário e horas extras</h2>
+                <div class="saldo-box ponto-din">
+                    <div id="ponto-dinheiro-corpo"></div>
+                    <button type="button" class="btn btn-sec btn-auto" id="ponto-config-salario">Informar salário</button>
+                </div>
+
                 <h2 class="ponto-sub">Extrato em PDF</h2>
                 <div class="ponto-topo">
                     <select id="ponto-extrato-ciclo" aria-label="Ciclo do extrato"></select>
@@ -787,6 +793,17 @@
                     <option value="hora_extra_paga">Hora extra paga (P)</option>
                 </select>
 
+                <div id="ocorrencia-adicional-box" style="display:none;">
+                    <label for="ocorrencia-adicional">Adicional da hora extra</label>
+                    <select id="ocorrencia-adicional">
+                        <option value="50">50%</option>
+                        <option value="65">65%</option>
+                        <option value="100">100%</option>
+                        <option value="outro">Outro…</option>
+                    </select>
+                    <input type="number" id="ocorrencia-adicional-outro" min="0" max="300" inputmode="numeric" placeholder="Ex: 75" style="display:none;" />
+                </div>
+
                 <label for="ocorrencia-obs">Observação</label>
                 <input type="text" id="ocorrencia-obs" maxlength="200" />
 
@@ -832,6 +849,28 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script src="./notas.js"></script>
+    <!-- Modal: salário -->
+    <div class="modal" id="modal-salario" style="display:none;">
+        <div class="modal-box">
+            <h2>Salário</h2>
+            <form id="form-salario" novalidate>
+                <label for="salario-valor">Salário base mensal (R$)</label>
+                <input type="text" id="salario-valor" inputmode="decimal" placeholder="Ex: 3.500,00" />
+
+                <label for="salario-divisor">Horas por mês (divisor)</label>
+                <input type="number" id="salario-divisor" min="1" max="744" inputmode="numeric" value="220" />
+                <p class="sub" style="margin:-6px 0 12px;">44 h semanais = 220 · 40 h = 200 · 36 h = 180.</p>
+
+                <p class="sub" id="salario-previa" style="margin:0 0 12px;"></p>
+                <p class="msg" id="salario-msg" role="status"></p>
+                <div class="modal-acoes">
+                    <button type="button" class="btn btn-sec" id="salario-cancelar">Cancelar</button>
+                    <button type="submit" class="btn" id="salario-salvar">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="ponto-folha" aria-hidden="true"></div>
 
     <script src="./ponto.js"></script>

@@ -35,3 +35,7 @@
     body.imprimindo > :not(#ponto-folha){display:none !important;}
     body.imprimindo #ponto-folha{display:block !important;}
 }
+.ponto-din p{margin:4px 0 0;font-size:14px;font-variant-numeric:tabular-nums;}
+.ponto-din .total{margin-top:8px;font-weight:700;}
+.ponto-din .aviso{font-size:12px;color:var(--suave);}
+.ponto-din button{margin-top:12px;}

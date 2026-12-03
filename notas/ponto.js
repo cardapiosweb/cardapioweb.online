@@ -117,7 +117,7 @@ async function carregarPonto() {
     const token = ++pontoToken
     mostrarMsg($("ponto-msg"), "")
 
-    const re = await sb.from("ponto_empregos").select("id, nome, fechamento_dia").order("created_at")
+    const re = await sb.from("ponto_empregos").select("id, nome, fechamento_dia, salario_centavos, divisor_horas").order("created_at")
     if (token !== pontoToken) return
     if (re.error) { mostrarMsg($("ponto-msg"), "Não foi possível carregar seus empregos.", "erro"); return }
 
@@ -139,17 +139,19 @@ async function carregarPonto() {
     if (pontoDia < per.ini || pontoDia > hoje) pontoDia = hoje
     const dias = [...new Set([pontoDia, hoje, ontem])]
 
-    const [rd, rt, rb, ro] = await Promise.all([
+    const [rd, rt, rb, ro, rv, rr] = await Promise.all([
         sb.rpc("ponto_dias", { p_emprego: emp.id, p_inicio: per.ini, p_fim: hoje }),
         sb.rpc("ponto_total", { p_emprego: emp.id, p_inicio: per.ini, p_fim: hoje }),
         sb.from("ponto_batidas").select("id, dia, hora, dia_seguinte")
             .eq("emprego_id", emp.id).in("dia", dias)
             .order("dia").order("dia_seguinte").order("hora"),
-        sb.from("ponto_ocorrencias").select("id, tipo, observacao")
-            .eq("emprego_id", emp.id).eq("dia", pontoDia).order("created_at")
+        sb.from("ponto_ocorrencias").select("id, tipo, observacao, adicional_pct")
+            .eq("emprego_id", emp.id).eq("dia", pontoDia).order("created_at"),
+        sb.rpc("ponto_valores", { p_emprego: emp.id, p_inicio: per.ini, p_fim: hoje }),
+        sb.rpc("ponto_extras_resumo", { p_emprego: emp.id, p_inicio: per.ini, p_fim: hoje })
     ])
     if (token !== pontoToken) return
-    if (rd.error || rt.error || rb.error || ro.error) {
+    if (rd.error || rt.error || rb.error || ro.error || rv.error || rr.error) {
         mostrarMsg($("ponto-msg"), "Não foi possível carregar o ponto.", "erro")
         return
     }
@@ -185,7 +187,8 @@ async function carregarPonto() {
 
     renderPontoBatidas()
     renderPontoOcorrencias(ro.data || [])
-    renderPontoDias(linhas)
+    renderPontoDias(linhas, rv.data || [])
+    renderPontoDinheiro(emp, rr.data || [])
 }
 
 function renderPontoBatidas() {
@@ -242,7 +245,8 @@ function renderPontoOcorrencias(lista) {
         item.className = "lanc-item"
 
         const rot = document.createElement("strong")
-        rot.textContent = PONTO_TIPOS[o.tipo] || o.tipo
+        rot.textContent = (PONTO_TIPOS[o.tipo] || o.tipo)
+            + (o.tipo === "hora_extra_paga" ? " · " + (o.adicional_pct == null ? 50 : o.adicional_pct) + "%" : "")
         item.appendChild(rot)
 
         if (o.observacao) {
@@ -262,9 +266,11 @@ function renderPontoOcorrencias(lista) {
     })
 }
 
-function renderPontoDias(linhas) {
+function renderPontoDias(linhas, valores) {
     const lista = $("ponto-dias-lista")
     lista.innerHTML = ""
+    const valoresPorDia = {}
+    ;(valores || []).forEach(v => { valoresPorDia[v.dia] = v })
 
     // só dias com alguma coisa: carga prevista, batidas ou ocorrências
     const uteis = linhas.filter(l => l.previsto_min > 0 || l.batidas > 0 || l.ocorrencias.length > 0)
@@ -297,6 +303,8 @@ function renderPontoDias(linhas) {
 
         const partes = ["Trabalhado " + pontoHora(l.trabalhado_min) + " de " + pontoHora(l.previsto_min)]
         l.ocorrencias.forEach(t => partes.push(PONTO_TIPOS[t] || t))
+        const vd = valoresPorDia[l.dia]
+        if (vd) partes.push("Extra " + formatarReais(Number(vd.valor_centavos)) + " (" + vd.adicional_pct + "%)")
         const m = document.createElement("p")
         m.className = "meta"
         m.textContent = partes.join(" · ")
@@ -420,8 +428,18 @@ $("form-batida").addEventListener("submit", async (e) => {
 })
 
 // ---------- Modal: ocorrência ----------
+// O adicional só aparece quando o tipo é "Hora extra paga"
+function pontoSincronizarAdicional() {
+    const extra = $("ocorrencia-tipo").value === "hora_extra_paga"
+    $("ocorrencia-adicional-box").style.display = extra ? "" : "none"
+    $("ocorrencia-adicional-outro").style.display = extra && $("ocorrencia-adicional").value === "outro" ? "" : "none"
+}
+$("ocorrencia-tipo").addEventListener("change", pontoSincronizarAdicional)
+$("ocorrencia-adicional").addEventListener("change", pontoSincronizarAdicional)
+
 function abrirModalOcorrencia() {
     $("form-ocorrencia").reset()
+    pontoSincronizarAdicional()
     mostrarMsg($("ocorrencia-msg"), "")
     $("ocorrencia-dia").value = pontoDia
     $("modal-ocorrencia").style.display = "flex"
@@ -447,8 +465,18 @@ $("form-ocorrencia").addEventListener("submit", async (e) => {
     if (!dia) { mostrarMsg(msg, "Escolha o dia.", "erro"); return }
     if (!pontoEmpregoId) { mostrarMsg(msg, "Cadastre um emprego primeiro.", "erro"); return }
 
+    let adicional = null
+    if (tipo === "hora_extra_paga") {
+        const escolha = $("ocorrencia-adicional").value
+        adicional = parseInt(escolha === "outro" ? $("ocorrencia-adicional-outro").value : escolha, 10)
+        if (!Number.isInteger(adicional) || adicional < 0 || adicional > 300) {
+            mostrarMsg(msg, "Informe o adicional entre 0 e 300%.", "erro")
+            return
+        }
+    }
+
     botao.disabled = true
-    const { error } = await sb.from("ponto_ocorrencias").insert({ emprego_id: pontoEmpregoId, dia, tipo, observacao })
+    const { error } = await sb.from("ponto_ocorrencias").insert({ emprego_id: pontoEmpregoId, dia, tipo, observacao, adicional_pct: adicional })
     botao.disabled = false
 
     if (error) {
@@ -711,7 +739,108 @@ window.addEventListener("afterprint", () => {
     if (!document.body.classList.contains("imprimindo")) return
     document.body.classList.remove("imprimindo")
     $("ponto-folha").innerHTML = ""
+    $("ponto-dinheiro-corpo").innerHTML = ""
     if (pontoTituloOriginal) document.title = pontoTituloOriginal
 })
 
 $("ponto-extrato-gerar").addEventListener("click", pontoGerarExtrato)
+
+// ============================================================
+// SALÁRIO E HORAS EXTRAS
+// ============================================================
+function renderPontoDinheiro(emp, resumo) {
+    const corpo = $("ponto-dinheiro-corpo")
+    corpo.innerHTML = ""
+    const add = (txt, cls) => {
+        const p = document.createElement("p")
+        if (cls) p.className = cls
+        p.textContent = txt
+        corpo.appendChild(p)
+    }
+
+    if (!emp.salario_centavos) {
+        add("Informe o salário para ver quanto vale cada hora e as horas extras.")
+        $("ponto-config-salario").textContent = "Informar salário"
+        return
+    }
+    $("ponto-config-salario").textContent = "Editar salário"
+
+    const valorHora = Number(emp.salario_centavos) / emp.divisor_horas
+    add("Valor da hora: " + formatarReais(Math.round(valorHora)) + " (salário ÷ " + emp.divisor_horas + " h)")
+
+    const porTaxa = resumo.filter(r => r.adicional_pct !== null)
+    const total = resumo.find(r => r.adicional_pct === null)
+    if (!porTaxa.length) {
+        add("Nenhuma hora extra paga neste ciclo.")
+    } else {
+        porTaxa.forEach(r => add(r.adicional_pct + "% · " + pontoHora(Number(r.extra_min)) + " · " + formatarReais(Number(r.valor_centavos))))
+        if (total) add("Extras do ciclo: " + formatarReais(Number(total.valor_centavos)), "total")
+    }
+    add("Estimativa bruta, só com o salário base: não inclui DSR, descontos nem adicionais.", "aviso")
+}
+
+function atualizarPreviaSalario() {
+    const salario = lerReaisEmCentavos($("salario-valor").value)
+    const divisor = parseInt($("salario-divisor").value, 10)
+    const previa = $("salario-previa")
+    if (!salario || !divisor || divisor < 1) { previa.textContent = ""; return }
+    const hora = salario / divisor
+    previa.textContent = "Hora normal: " + formatarReais(Math.round(hora))
+        + " · 50%: " + formatarReais(Math.round(hora * 1.5))
+        + " · 65%: " + formatarReais(Math.round(hora * 1.65))
+        + " · 100%: " + formatarReais(Math.round(hora * 2))
+}
+
+function abrirModalSalario() {
+    const emp = pontoEmpregos.find(e => e.id === pontoEmpregoId)
+    if (!emp) return
+    $("form-salario").reset()
+    mostrarMsg($("salario-msg"), "")
+    $("salario-valor").value = emp.salario_centavos
+        ? (Number(emp.salario_centavos) / 100).toFixed(2).replace(".", ",") : ""
+    $("salario-divisor").value = emp.divisor_horas || 220
+    atualizarPreviaSalario()
+    $("modal-salario").style.display = "flex"
+    $("salario-valor").focus()
+}
+
+function fecharModalSalario() {
+    $("modal-salario").style.display = "none"
+}
+
+$("ponto-config-salario").addEventListener("click", abrirModalSalario)
+$("salario-cancelar").addEventListener("click", fecharModalSalario)
+$("modal-salario").addEventListener("click", (e) => {
+    if (e.target === $("modal-salario")) fecharModalSalario()
+})
+;["salario-valor", "salario-divisor"].forEach(id => $(id).addEventListener("input", atualizarPreviaSalario))
+
+$("form-salario").addEventListener("submit", async (e) => {
+    e.preventDefault()
+    const msg = $("salario-msg")
+    const botao = $("salario-salvar")
+
+    const texto = $("salario-valor").value.trim()
+    const salario = texto ? lerReaisEmCentavos(texto) : null // vazio = tirar o salário
+    const divisor = parseInt($("salario-divisor").value, 10)
+
+    if (texto && (!salario || salario <= 0 || salario > 1000000000)) {
+        mostrarMsg(msg, "Informe o salário, por exemplo 3.500,00.", "erro"); return
+    }
+    if (!divisor || divisor < 1 || divisor > 744) {
+        mostrarMsg(msg, "O divisor de horas deve ficar entre 1 e 744.", "erro"); return
+    }
+    if (!pontoEmpregoId) return
+
+    botao.disabled = true
+    const { error } = await sb.rpc("definir_ponto_salario", {
+        p_emprego: pontoEmpregoId,
+        p_salario_centavos: salario,
+        p_divisor: divisor
+    })
+    botao.disabled = false
+
+    if (error) { mostrarMsg(msg, "Não foi possível salvar. Tente de novo.", "erro"); return }
+    fecharModalSalario()
+    await carregarPonto()
+})
