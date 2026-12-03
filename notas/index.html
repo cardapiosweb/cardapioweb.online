@@ -573,6 +573,12 @@
                 <h2 class="ponto-sub">Dias do ciclo</h2>
                 <div id="ponto-dias-lista"></div>
 
+                <h2 class="ponto-sub">Extrato em PDF</h2>
+                <div class="ponto-topo">
+                    <select id="ponto-extrato-ciclo" aria-label="Ciclo do extrato"></select>
+                    <button type="button" class="btn btn-auto" id="ponto-extrato-gerar">Gerar PDF</button>
+                </div>
+
                 <button type="button" class="btn-sair" id="ponto-apagar-emprego" style="margin-top:20px;">Apagar emprego</button>
             </div>
         </div>
@@ -826,6 +832,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script src="./notas.js"></script>
+    <div id="ponto-folha" aria-hidden="true"></div>
+
     <script src="./ponto.js"></script>
 </body>
 </html>

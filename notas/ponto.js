@@ -92,6 +92,8 @@ function limparPonto() {
     $("ponto-batidas").innerHTML = ""
     $("ponto-ocorrencias").innerHTML = ""
     $("ponto-dias-lista").innerHTML = ""
+    $("ponto-folha").innerHTML = ""
+    $("ponto-extrato-ciclo").innerHTML = ""
     $("ponto-conteudo").style.display = "none"
     $("ponto-vazio").style.display = "none"
     mostrarMsg($("ponto-msg"), "")
@@ -108,6 +110,7 @@ function renderPontoEmpregos() {
     })
     if (pontoEmpregoId) sel.value = pontoEmpregoId
     sel.style.display = pontoEmpregos.length ? "" : "none"
+    pontoPreencherCiclos()
 }
 
 async function carregarPonto() {
@@ -529,3 +532,195 @@ $("form-emprego").addEventListener("submit", async (e) => {
     pontoDia = hojeISO()
     await carregarPonto()
 })
+
+// ============================================================
+// EXTRATO EM PDF (impressão do navegador)
+// ============================================================
+let pontoTituloOriginal = ""
+
+// Ciclo atual e os 5 anteriores
+function pontoPreencherCiclos() {
+    const sel = $("ponto-extrato-ciclo")
+    const emp = pontoEmpregos.find(e => e.id === pontoEmpregoId)
+    const antes = sel.value
+    sel.innerHTML = ""
+    if (!emp) return
+    let per = pontoPeriodo(emp.fechamento_dia, hojeISO())
+    for (let i = 0; i < 6; i++) {
+        const op = document.createElement("option")
+        op.value = per.ini + "|" + per.fim
+        op.textContent = formatarData(per.ini) + " a " + formatarData(per.fim) + (i === 0 ? " (atual)" : "")
+        sel.appendChild(op)
+        per = pontoPeriodo(emp.fechamento_dia, somarDias(per.ini, -1))
+    }
+    if (antes && [...sel.options].some(o => o.value === antes)) sel.value = antes
+}
+
+// "Sex 16/10"
+function pontoRotuloFolha(iso) {
+    const [a, m, d] = iso.split("-").map(Number)
+    let s = new Date(a, m - 1, d).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")
+    s = s.charAt(0).toUpperCase() + s.slice(1)
+    return s + " " + pad2(d) + "/" + pad2(m)
+}
+
+function pontoMontarFolha(emp, ini, fim, linhas, tot, bats, ocs) {
+    const porDia = {}
+    linhas.forEach(l => { porDia[l.dia] = l })
+
+    const cont = {}
+    bats.forEach(b => { cont[b.dia] = (cont[b.dia] || 0) + 1 })
+    const pares = Math.ceil(Math.max(4, ...Object.values(cont)) / 2)
+    const nBat = pares * 2
+
+    const folha = document.createElement("div")
+    folha.className = "folha"
+
+    const h = document.createElement("h1")
+    h.textContent = "Extrato · " + formatarData(ini) + " - " + formatarData(fim)
+    folha.appendChild(h)
+
+    const sub = document.createElement("p")
+    sub.className = "folha-sub"
+    sub.textContent = emp.nome
+    folha.appendChild(sub)
+
+    const tabela = document.createElement("table")
+    const thead = document.createElement("thead")
+    const trh = document.createElement("tr")
+    const cab = ["Data"]
+    for (let i = 0; i < pares; i++) cab.push("Ent.", "Saída")
+    cab.push("Trab.", "Saldo", "Ocorrências")
+    cab.forEach(t => {
+        const th = document.createElement("th")
+        th.textContent = t
+        trh.appendChild(th)
+    })
+    thead.appendChild(trh)
+    tabela.appendChild(thead)
+
+    const tbody = document.createElement("tbody")
+    let dia = ini
+    while (dia <= fim) {
+        const l = porDia[dia] || { previsto_min: 0, trabalhado_min: 0, saldo_min: 0, paga: false }
+        const doDia = bats.filter(b => b.dia === dia)
+        const ocDia = ocs.filter(o => o.dia === dia)
+        const temAlgo = l.previsto_min > 0 || doDia.length > 0 || ocDia.length > 0
+
+        const tr = document.createElement("tr")
+        if (!l.previsto_min) tr.className = "folga"
+        const cel = (txt, cls) => {
+            const td = document.createElement("td")
+            if (cls) td.className = cls
+            td.textContent = txt
+            tr.appendChild(td)
+            return td
+        }
+
+        cel(pontoRotuloFolha(dia), "esq")
+        if (!doDia.length && l.previsto_min > 0 && !ocDia.length) {
+            cel("Nenhum ponto registrado!", "nada").colSpan = nBat
+        } else {
+            for (let i = 0; i < nBat; i++) {
+                const b = doDia[i]
+                cel(b ? b.hora.slice(0, 5) + (b.dia_seguinte ? " +1" : "") : "")
+            }
+        }
+        cel(temAlgo ? pontoHora(l.trabalhado_min) : "")
+        cel(temAlgo ? pontoHora(l.saldo_min, true) + (l.paga ? " P" : "") : "")
+
+        // o "P" já aparece no saldo; só entra na coluna se tiver observação
+        const textos = ocDia
+            .filter(o => o.tipo !== "hora_extra_paga" || o.observacao)
+            .map(o => [o.tipo === "hora_extra_paga" ? "" : (PONTO_TIPOS[o.tipo] || o.tipo), o.observacao || ""]
+                .filter(Boolean).join(" · "))
+        cel(textos.join("; "), "esq")
+
+        tbody.appendChild(tr)
+        dia = somarDias(dia, 1)
+    }
+    tabela.appendChild(tbody)
+    folha.appendChild(tabela)
+
+    const totais = document.createElement("p")
+    totais.className = "folha-totais"
+    totais.textContent = "Previsto: " + pontoHora(tot.previsto_min)
+        + " · Trab.: " + pontoHora(tot.trabalhado_min)
+        + " · Banco de horas: " + pontoHora(tot.saldo_banco_min, true)
+    folha.appendChild(totais)
+
+    const notas = ["P = hora extra paga (não entra no banco de horas)"]
+    if (bats.some(b => b.dia_seguinte)) notas.push("+1 = batida depois da meia-noite")
+    notas.forEach(t => {
+        const p = document.createElement("p")
+        p.className = "folha-nota"
+        p.textContent = t
+        folha.appendChild(p)
+    })
+    const gerado = document.createElement("p")
+    gerado.className = "folha-nota"
+    gerado.textContent = "Gerado pelo app Notas em " + new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+    folha.appendChild(gerado)
+
+    const ass = document.createElement("div")
+    ass.className = "assinaturas"
+    ;["Colaborador", "Responsável"].forEach(t => {
+        const d = document.createElement("div")
+        d.textContent = t
+        ass.appendChild(d)
+    })
+    folha.appendChild(ass)
+
+    return folha
+}
+
+async function pontoGerarExtrato() {
+    const emp = pontoEmpregos.find(e => e.id === pontoEmpregoId)
+    const escolha = $("ponto-extrato-ciclo").value
+    if (!emp || !escolha) return
+
+    const [ini, fim] = escolha.split("|")
+    const hoje = hojeISO()
+    const fimEfetivo = fim > hoje ? hoje : fim // ciclo em andamento: até hoje
+
+    const botao = $("ponto-extrato-gerar")
+    botao.disabled = true
+    mostrarMsg($("ponto-msg"), "Montando o extrato…")
+
+    const [rd, rt, rb, ro] = await Promise.all([
+        sb.rpc("ponto_dias", { p_emprego: emp.id, p_inicio: ini, p_fim: fimEfetivo }),
+        sb.rpc("ponto_total", { p_emprego: emp.id, p_inicio: ini, p_fim: fimEfetivo }),
+        sb.from("ponto_batidas").select("dia, hora, dia_seguinte")
+            .eq("emprego_id", emp.id).gte("dia", ini).lte("dia", fimEfetivo)
+            .order("dia").order("dia_seguinte").order("hora"),
+        sb.from("ponto_ocorrencias").select("dia, tipo, observacao")
+            .eq("emprego_id", emp.id).gte("dia", ini).lte("dia", fimEfetivo)
+            .order("dia").order("created_at")
+    ])
+    botao.disabled = false
+
+    if (rd.error || rt.error || rb.error || ro.error) {
+        mostrarMsg($("ponto-msg"), "Não foi possível montar o extrato.", "erro")
+        return
+    }
+
+    const tot = (rt.data && rt.data[0]) || { previsto_min: 0, trabalhado_min: 0, saldo_banco_min: 0 }
+    $("ponto-folha").replaceChildren(
+        pontoMontarFolha(emp, ini, fimEfetivo, rd.data || [], tot, rb.data || [], ro.data || [])
+    )
+    mostrarMsg($("ponto-msg"), "")
+
+    pontoTituloOriginal = document.title
+    document.title = "Extrato ponto " + ini + " a " + fimEfetivo // vira o nome do PDF
+    document.body.classList.add("imprimindo")
+    window.print()
+}
+
+window.addEventListener("afterprint", () => {
+    if (!document.body.classList.contains("imprimindo")) return
+    document.body.classList.remove("imprimindo")
+    $("ponto-folha").innerHTML = ""
+    if (pontoTituloOriginal) document.title = pontoTituloOriginal
+})
+
+$("ponto-extrato-gerar").addEventListener("click", pontoGerarExtrato)
