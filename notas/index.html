@@ -526,7 +526,6 @@
         <!-- Ponto -->
         <div class="card painel" id="painel-ponto" style="display:none;">
             <h1>Ponto</h1>
-            <p class="sub">Bata o ponto e acompanhe o banco de horas do ciclo.</p>
 
             <div class="ponto-topo">
                 <select id="ponto-emprego" aria-label="Emprego"></select>
@@ -539,53 +538,79 @@
             </div>
 
             <div id="ponto-conteudo" style="display:none;">
-                <div class="saldo-box">
-                    <p class="saldo-rotulo" id="ponto-ciclo-rotulo"></p>
-                    <div class="saldo-linha">
-                        <span class="kpi"><small>Previsto</small><strong id="ponto-c-previsto">00:00</strong></span>
-                        <span class="kpi"><small>Trabalhado</small><strong id="ponto-c-trab">00:00</strong></span>
-                        <span class="kpi"><small>Banco de horas</small><strong id="ponto-c-saldo">00:00</strong></span>
+                <div class="abas ponto-abas">
+                    <button type="button" class="ativa" data-ponto-aba="dia">Dia</button>
+                    <button type="button" data-ponto-aba="ciclo">Ciclo</button>
+                    <button type="button" data-ponto-aba="salario">Salário</button>
+                    <button type="button" data-ponto-aba="extrato">Extrato</button>
+                </div>
+
+                <!-- Aba Dia -->
+                <div data-ponto-sec="dia">
+                    <button type="button" class="btn ponto-bater" id="ponto-bater">Bater ponto</button>
+
+                    <div class="ponto-dia-cab">
+                        <h2 id="ponto-dia-rotulo"></h2>
+                        <button type="button" class="btn btn-sec btn-auto" id="ponto-hoje" style="display:none;">Hoje</button>
+                    </div>
+                    <div class="saldo-box">
+                        <div class="saldo-linha">
+                            <span class="kpi"><small>Previsto</small><strong id="ponto-d-previsto">00:00</strong></span>
+                            <span class="kpi"><small>Trabalhado</small><strong id="ponto-d-trab">00:00</strong></span>
+                            <span class="kpi"><small>Saldo do dia</small><strong id="ponto-d-saldo">00:00</strong></span>
+                        </div>
+                    </div>
+
+                    <div id="ponto-batidas"></div>
+                    <div id="ponto-ocorrencias"></div>
+
+                    <div class="carteira-botoes">
+                        <button type="button" class="btn btn-sec" id="ponto-nova-batida">+ Batida manual</button>
+                        <button type="button" class="btn btn-sec" id="ponto-nova-ocorrencia">+ Ocorrência</button>
                     </div>
                 </div>
 
-                <button type="button" class="btn ponto-bater" id="ponto-bater">Bater ponto</button>
+                <!-- Aba Ciclo -->
+                <div data-ponto-sec="ciclo" style="display:none;">
+                    <div class="saldo-box">
+                        <p class="saldo-rotulo" id="ponto-ciclo-rotulo"></p>
+                        <div class="saldo-linha">
+                            <span class="kpi"><small>Previsto</small><strong id="ponto-c-previsto">00:00</strong></span>
+                            <span class="kpi"><small>Trabalhado</small><strong id="ponto-c-trab">00:00</strong></span>
+                            <span class="kpi"><small>Banco de horas</small><strong id="ponto-c-saldo">00:00</strong></span>
+                        </div>
+                    </div>
 
-                <div class="ponto-dia-cab">
-                    <h2 id="ponto-dia-rotulo"></h2>
-                    <button type="button" class="btn btn-sec btn-auto" id="ponto-hoje" style="display:none;">Hoje</button>
+                    <h2 class="ponto-sub">Dias do ciclo</h2>
+                    <div id="ponto-dias-lista"></div>
                 </div>
-                <div class="saldo-box">
-                    <div class="saldo-linha">
-                        <span class="kpi"><small>Previsto</small><strong id="ponto-d-previsto">00:00</strong></span>
-                        <span class="kpi"><small>Trabalhado</small><strong id="ponto-d-trab">00:00</strong></span>
-                        <span class="kpi"><small>Saldo do dia</small><strong id="ponto-d-saldo">00:00</strong></span>
+
+                <!-- Aba Salário -->
+                <div data-ponto-sec="salario" style="display:none;">
+                    <div class="saldo-box ponto-din">
+                        <p class="saldo-rotulo">Quanto vale cada hora</p>
+                        <div class="ponto-vt" id="ponto-valores-tabela"></div>
+                    </div>
+
+                    <div class="saldo-box ponto-din" id="ponto-extras-box">
+                        <p class="saldo-rotulo">Horas extras deste ciclo</p>
+                        <div id="ponto-dinheiro-corpo"></div>
+                    </div>
+
+                    <button type="button" class="btn btn-sec" id="ponto-config-salario">Informar salário</button>
+
+                    <h2 class="ponto-sub">Emprego</h2>
+                    <button type="button" class="btn-sair" id="ponto-apagar-emprego">Apagar emprego</button>
+                </div>
+
+                <!-- Aba Extrato -->
+                <div data-ponto-sec="extrato" style="display:none;">
+                    <p class="sub">Gera a folha do ciclo para salvar em PDF.</p>
+                    <div class="ponto-topo">
+                        <select id="ponto-extrato-ciclo" aria-label="Ciclo do extrato"></select>
+                        <button type="button" class="btn btn-auto" id="ponto-extrato-gerar">Gerar PDF</button>
                     </div>
                 </div>
-
-                <div id="ponto-batidas"></div>
-                <div id="ponto-ocorrencias"></div>
-
-                <div class="carteira-botoes">
-                    <button type="button" class="btn btn-sec" id="ponto-nova-batida">+ Batida manual</button>
-                    <button type="button" class="btn btn-sec" id="ponto-nova-ocorrencia">+ Ocorrência</button>
-                </div>
-
-                <h2 class="ponto-sub">Dias do ciclo</h2>
-                <div id="ponto-dias-lista"></div>
-
-                <h2 class="ponto-sub">Salário e horas extras</h2>
-                <div class="saldo-box ponto-din">
-                    <div id="ponto-dinheiro-corpo"></div>
-                    <button type="button" class="btn btn-sec btn-auto" id="ponto-config-salario">Informar salário</button>
-                </div>
-
-                <h2 class="ponto-sub">Extrato em PDF</h2>
-                <div class="ponto-topo">
-                    <select id="ponto-extrato-ciclo" aria-label="Ciclo do extrato"></select>
-                    <button type="button" class="btn btn-auto" id="ponto-extrato-gerar">Gerar PDF</button>
-                </div>
-
-                <button type="button" class="btn-sair" id="ponto-apagar-emprego" style="margin-top:20px;">Apagar emprego</button>
             </div>
         </div>
 

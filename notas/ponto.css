@@ -39,3 +39,7 @@
 .ponto-din .total{margin-top:8px;font-weight:700;}
 .ponto-din .aviso{font-size:12px;color:var(--suave);}
 .ponto-din button{margin-top:12px;}
+.ponto-abas button{font-size:13px;padding:0 4px;}
+.ponto-vt{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums;}
+.ponto-vt b{text-align:right;}
+#ponto-config-salario{margin-top:4px;}

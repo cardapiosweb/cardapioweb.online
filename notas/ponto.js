@@ -310,7 +310,7 @@ function renderPontoDias(linhas, valores) {
         m.textContent = partes.join(" · ")
         item.appendChild(m)
 
-        const abrir = () => { pontoDia = l.dia; carregarPonto() }
+        const abrir = () => { pontoDia = l.dia; pontoMostrarAba("dia"); carregarPonto() }
         item.addEventListener("click", abrir)
         item.addEventListener("keydown", (e) => {
             if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir() }
@@ -740,6 +740,8 @@ window.addEventListener("afterprint", () => {
     document.body.classList.remove("imprimindo")
     $("ponto-folha").innerHTML = ""
     $("ponto-dinheiro-corpo").innerHTML = ""
+    $("ponto-valores-tabela").innerHTML = ""
+    pontoMostrarAba("dia")
     if (pontoTituloOriginal) document.title = pontoTituloOriginal
 })
 
@@ -749,8 +751,19 @@ $("ponto-extrato-gerar").addEventListener("click", pontoGerarExtrato)
 // SALÁRIO E HORAS EXTRAS
 // ============================================================
 function renderPontoDinheiro(emp, resumo) {
+    const tabela = $("ponto-valores-tabela")
     const corpo = $("ponto-dinheiro-corpo")
+    tabela.innerHTML = ""
     corpo.innerHTML = ""
+
+    const linha = (rotulo, valor) => {
+        const a = document.createElement("span")
+        a.textContent = rotulo
+        const b = document.createElement("b")
+        b.textContent = valor
+        tabela.appendChild(a)
+        tabela.appendChild(b)
+    }
     const add = (txt, cls) => {
         const p = document.createElement("p")
         if (cls) p.className = cls
@@ -759,14 +772,24 @@ function renderPontoDinheiro(emp, resumo) {
     }
 
     if (!emp.salario_centavos) {
-        add("Informe o salário para ver quanto vale cada hora e as horas extras.")
+        const p = document.createElement("span")
+        p.textContent = "Informe o salário para ver quanto vale cada hora e as horas extras."
+        p.style.gridColumn = "1 / -1"
+        tabela.appendChild(p)
+        $("ponto-extras-box").style.display = "none"
         $("ponto-config-salario").textContent = "Informar salário"
         return
     }
+    $("ponto-extras-box").style.display = ""
     $("ponto-config-salario").textContent = "Editar salário"
 
-    const valorHora = Number(emp.salario_centavos) / emp.divisor_horas
-    add("Valor da hora: " + formatarReais(Math.round(valorHora)) + " (salário ÷ " + emp.divisor_horas + " h)")
+    const hora = Number(emp.salario_centavos) / emp.divisor_horas
+    linha("Salário base", formatarReais(Number(emp.salario_centavos)))
+    linha("Horas por mês", emp.divisor_horas + " h")
+    linha("Hora normal", formatarReais(Math.round(hora)))
+    ;[50, 65, 100].forEach(p => {
+        linha("Hora extra " + p + "%", formatarReais(Math.round(hora * (1 + p / 100))))
+    })
 
     const porTaxa = resumo.filter(r => r.adicional_pct !== null)
     const total = resumo.find(r => r.adicional_pct === null)
@@ -774,7 +797,7 @@ function renderPontoDinheiro(emp, resumo) {
         add("Nenhuma hora extra paga neste ciclo.")
     } else {
         porTaxa.forEach(r => add(r.adicional_pct + "% · " + pontoHora(Number(r.extra_min)) + " · " + formatarReais(Number(r.valor_centavos))))
-        if (total) add("Extras do ciclo: " + formatarReais(Number(total.valor_centavos)), "total")
+        if (total) add("Total: " + formatarReais(Number(total.valor_centavos)), "total")
     }
     add("Estimativa bruta, só com o salário base: não inclui DSR, descontos nem adicionais.", "aviso")
 }
@@ -843,4 +866,20 @@ $("form-salario").addEventListener("submit", async (e) => {
     if (error) { mostrarMsg(msg, "Não foi possível salvar. Tente de novo.", "erro"); return }
     fecharModalSalario()
     await carregarPonto()
+})
+
+// ============================================================
+// ABAS INTERNAS DO PONTO
+// ============================================================
+function pontoMostrarAba(nome) {
+    document.querySelectorAll("[data-ponto-aba]").forEach(b => {
+        b.classList.toggle("ativa", b.dataset.pontoAba === nome)
+    })
+    document.querySelectorAll("[data-ponto-sec]").forEach(s => {
+        s.style.display = s.dataset.pontoSec === nome ? "" : "none"
+    })
+}
+
+document.querySelectorAll("[data-ponto-aba]").forEach(b => {
+    b.addEventListener("click", () => pontoMostrarAba(b.dataset.pontoAba))
 })
