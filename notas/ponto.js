@@ -662,15 +662,6 @@ function pontoMontarFolha(emp, ini, fim, linhas, tot, bats, ocs) {
     gerado.textContent = "Gerado pelo app Notas em " + new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
     folha.appendChild(gerado)
 
-    const ass = document.createElement("div")
-    ass.className = "assinaturas"
-    ;["Colaborador", "Responsável"].forEach(t => {
-        const d = document.createElement("div")
-        d.textContent = t
-        ass.appendChild(d)
-    })
-    folha.appendChild(ass)
-
     return folha
 }
 
