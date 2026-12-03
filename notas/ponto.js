@@ -117,7 +117,7 @@ async function carregarPonto() {
     const token = ++pontoToken
     mostrarMsg($("ponto-msg"), "")
 
-    const re = await sb.from("ponto_empregos").select("id, nome, fechamento_dia, salario_centavos, divisor_horas").order("created_at")
+    const re = await sb.from("ponto_empregos").select("id, nome, fechamento_dia, salario_centavos, divisor_horas, adicional_util_pct, adicional_sabado_pct, adicional_domingo_pct, adicional_feriado_pct").order("created_at")
     if (token !== pontoToken) return
     if (re.error) { mostrarMsg($("ponto-msg"), "Não foi possível carregar seus empregos.", "erro"); return }
 
@@ -246,7 +246,7 @@ function renderPontoOcorrencias(lista) {
 
         const rot = document.createElement("strong")
         rot.textContent = (PONTO_TIPOS[o.tipo] || o.tipo)
-            + (o.tipo === "hora_extra_paga" ? " · " + (o.adicional_pct == null ? 50 : o.adicional_pct) + "%" : "")
+            + (o.tipo === "hora_extra_paga" ? " · " + (o.adicional_pct == null ? "adicional automático" : o.adicional_pct + "%") : "")
         item.appendChild(rot)
 
         if (o.observacao) {
@@ -468,8 +468,8 @@ $("form-ocorrencia").addEventListener("submit", async (e) => {
     let adicional = null
     if (tipo === "hora_extra_paga") {
         const escolha = $("ocorrencia-adicional").value
-        adicional = parseInt(escolha === "outro" ? $("ocorrencia-adicional-outro").value : escolha, 10)
-        if (!Number.isInteger(adicional) || adicional < 0 || adicional > 300) {
+        adicional = escolha === "auto" ? null : parseInt(escolha === "outro" ? $("ocorrencia-adicional-outro").value : escolha, 10)
+        if (adicional !== null && (!Number.isInteger(adicional) || adicional < 0 || adicional > 300)) {
             mostrarMsg(msg, "Informe o adicional entre 0 e 300%.", "erro")
             return
         }
@@ -490,22 +490,148 @@ $("form-ocorrencia").addEventListener("submit", async (e) => {
     await carregarPonto()
 })
 
-// ---------- Modal: novo emprego (jornada semanal fixa) ----------
-// O horário de cada dia só fica ativo se a caixinha do dia estiver marcada.
-function pontoSincronizarDias() {
+// ============================================================
+// NOVO EMPREGO: PASSO A PASSO
+// ============================================================
+const GUIA_PASSOS = 6
+const GUIA_TITULOS = ["Nome do emprego", "Ciclo da folha", "Jornada semanal", "Salário", "Horas extras", "Confirmar"]
+const GUIA_JORNADAS = { // minutos, de domingo a sábado
+    "40":  [0, 480, 480, 480, 480, 480, 0],
+    "44a": [0, 540, 540, 540, 540, 480, 0],
+    "44b": [0, 440, 440, 440, 440, 440, 440]
+}
+const GUIA_DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
+let guiaPasso = 1
+let guiaDivisorManual = false
+let guiaDivisorSugerido = 220
+
+function guiaLerCargas() {
+    const cargas = []
     for (let i = 0; i < 7; i++) {
-        $("ponto-carga-" + i).disabled = !$("ponto-dia-" + i).checked
+        if (!$("ponto-dia-" + i).checked) { cargas.push(0); continue }
+        const v = pontoMinutos($("ponto-carga-" + i).value)
+        if (!v) return null
+        cargas.push(v)
     }
+    return cargas
 }
 
-for (let i = 0; i < 7; i++) {
-    $("ponto-dia-" + i).addEventListener("change", pontoSincronizarDias)
+function guiaAplicarJornada(cargas) {
+    for (let i = 0; i < 7; i++) {
+        $("ponto-dia-" + i).checked = cargas[i] > 0
+        if (cargas[i] > 0) $("ponto-carga-" + i).value = pontoHora(cargas[i])
+    }
+    guiaAtualizarDias()
+}
+
+function guiaAtualizarDias() {
+    let semana = 0
+    for (let i = 0; i < 7; i++) {
+        const marcado = $("ponto-dia-" + i).checked
+        $("ponto-carga-" + i).disabled = !marcado
+        if (marcado) semana += pontoMinutos($("ponto-carga-" + i).value) || 0
+    }
+    $("guia-semana").textContent = semana ? "Total semanal: " + pontoHora(semana) + " h" : "Marque pelo menos um dia."
+    guiaDivisorSugerido = Math.round(semana / 60 * 5) // 44 h → 220, 40 h → 200, 36 h → 180
+    if (!guiaDivisorManual && guiaDivisorSugerido > 0) $("guia-divisor").value = guiaDivisorSugerido
+}
+
+function guiaAtualizarCiclo() {
+    const f = parseInt($("emprego-inicio").value, 10)
+    const previa = $("guia-ciclo-previa")
+    if (!f || f < 1 || f > 28) { previa.textContent = ""; return }
+    const per = pontoPeriodo(f, hojeISO())
+    previa.textContent = "Ciclo atual: " + formatarData(per.ini) + " a " + formatarData(per.fim)
+        + (f === 1 ? " (mês cheio)." : ". A folha fecha no dia " + (f - 1) + ".")
+}
+
+function guiaAtualizarHoraPrevia() {
+    const salario = lerReaisEmCentavos($("guia-salario").value)
+    const divisor = parseInt($("guia-divisor").value, 10)
+    $("guia-hora-previa").textContent = salario && divisor > 0
+        ? "Cada hora normal vale " + formatarReais(Math.round(salario / divisor)) + "." : ""
+    $("guia-divisor-dica").textContent = guiaDivisorSugerido > 0
+        ? "Sugerido pela sua jornada: " + guiaDivisorSugerido + " h por mês." : ""
+}
+
+function guiaValidar(n) {
+    if (n === 1 && !$("emprego-nome").value.trim()) return "Dê um nome ao emprego."
+    if (n === 2) {
+        const f = parseInt($("emprego-inicio").value, 10)
+        if (!f || f < 1 || f > 28) return "O ciclo deve começar entre o dia 1 e o dia 28."
+    }
+    if (n === 3) {
+        const c = guiaLerCargas()
+        if (!c) return "Informe as horas dos dias marcados."
+        if (!c.some(v => v > 0)) return "Marque pelo menos um dia de trabalho."
+    }
+    if (n === 4) {
+        const t = $("guia-salario").value.trim()
+        const s = t ? lerReaisEmCentavos(t) : null
+        if (t && (!s || s <= 0 || s > 1000000000)) return "Informe o salário, por exemplo 3.500,00."
+        const d = parseInt($("guia-divisor").value, 10)
+        if (!d || d < 1 || d > 744) return "O divisor de horas deve ficar entre 1 e 744."
+    }
+    if (n === 5) {
+        for (const id of ["guia-ad-util", "guia-ad-sabado", "guia-ad-domingo", "guia-ad-feriado"]) {
+            const v = parseInt($(id).value, 10)
+            if (!Number.isInteger(v) || v < 0 || v > 300) return "Os adicionais devem ficar entre 0 e 300%."
+        }
+    }
+    return ""
+}
+
+function guiaMontarResumo() {
+    const box = $("guia-resumo")
+    box.innerHTML = ""
+    const cargas = guiaLerCargas() || []
+    const f = parseInt($("emprego-inicio").value, 10)
+    const per = pontoPeriodo(f, hojeISO())
+    const t = $("guia-salario").value.trim()
+    const s = t ? lerReaisEmCentavos(t) : null
+    const d = parseInt($("guia-divisor").value, 10)
+
+    const itens = [
+        ["Emprego", $("emprego-nome").value.trim()],
+        ["Ciclo da folha", "Começa no dia " + f + " (atual: " + formatarData(per.ini) + " a " + formatarData(per.fim) + ")"],
+        ["Jornada", cargas.map((v, i) => v ? GUIA_DIAS[i] + " " + pontoHora(v) : "").filter(Boolean).join(" · ")],
+        ["Salário", s ? formatarReais(s) + " · hora normal " + formatarReais(Math.round(s / d)) + " (÷ " + d + " h)" : "Não informado"],
+        ["Horas extras", "Dias úteis " + $("guia-ad-util").value + "% · sábados " + $("guia-ad-sabado").value
+            + "% · domingos " + $("guia-ad-domingo").value + "% · feriados " + $("guia-ad-feriado").value + "%"]
+    ]
+    itens.forEach(([rotulo, valor]) => {
+        const p = document.createElement("p")
+        p.className = "guia-item"
+        const small = document.createElement("small")
+        small.textContent = rotulo
+        p.appendChild(small)
+        p.appendChild(document.createTextNode(valor))
+        box.appendChild(p)
+    })
+}
+
+function guiaMostrarPasso(n) {
+    guiaPasso = n
+    document.querySelectorAll("[data-guia]").forEach(s => {
+        s.style.display = Number(s.dataset.guia) === n ? "" : "none"
+    })
+    $("guia-titulo").textContent = GUIA_TITULOS[n - 1]
+    $("guia-passo").textContent = "Passo " + n + " de " + GUIA_PASSOS
+    $("guia-barra").style.width = Math.round(n / GUIA_PASSOS * 100) + "%"
+    $("guia-voltar").textContent = n === 1 ? "Cancelar" : "Voltar"
+    $("guia-avancar").textContent = n === GUIA_PASSOS ? "Criar emprego" : "Continuar"
+    mostrarMsg($("emprego-msg"), "")
+    if (n === 2) guiaAtualizarCiclo()
+    if (n === 3 || n === 4) guiaAtualizarDias()
+    if (n === 4) guiaAtualizarHoraPrevia()
+    if (n === GUIA_PASSOS) guiaMontarResumo()
 }
 
 function abrirModalEmprego() {
     $("form-emprego").reset()
-    pontoSincronizarDias()
-    mostrarMsg($("emprego-msg"), "")
+    guiaDivisorManual = false
+    guiaDivisorSugerido = 220
+    guiaMostrarPasso(1)
     $("modal-emprego").style.display = "flex"
     $("emprego-nome").focus()
 }
@@ -514,51 +640,66 @@ function fecharModalEmprego() {
     $("modal-emprego").style.display = "none"
 }
 
-$("emprego-cancelar").addEventListener("click", fecharModalEmprego)
-$("modal-emprego").addEventListener("click", (e) => {
-    if (e.target === $("modal-emprego")) fecharModalEmprego()
-})
-
-$("form-emprego").addEventListener("submit", async (e) => {
-    e.preventDefault()
-    const msg = $("emprego-msg")
-    const botao = $("emprego-salvar")
-
-    const nome = $("emprego-nome").value.trim()
-    const inicio = parseInt($("emprego-inicio").value, 10)
-    if (!nome) { mostrarMsg(msg, "Dê um nome ao emprego.", "erro"); return }
-    if (!inicio || inicio < 1 || inicio > 28) { mostrarMsg(msg, "O ciclo deve começar entre o dia 1 e o dia 28.", "erro"); return }
-
-    // 7 posições, começando no domingo (a âncora é o último domingo).
-    // Dia desmarcado = folga (0 minutos).
-    const cargas = []
-    for (let i = 0; i < 7; i++) {
-        if (!$("ponto-dia-" + i).checked) { cargas.push(0); continue }
-        const v = pontoMinutos($("ponto-carga-" + i).value)
-        if (!v) { mostrarMsg(msg, "Informe as horas dos dias marcados.", "erro"); return }
-        cargas.push(v)
-    }
-    if (!cargas.some(v => v > 0)) { mostrarMsg(msg, "Marque pelo menos um dia de trabalho.", "erro"); return }
-    const ancora = somarDias(hojeISO(), -new Date().getDay())
+async function guiaCriar() {
+    const botao = $("guia-avancar")
+    const t = $("guia-salario").value.trim()
+    const ancora = somarDias(hojeISO(), -new Date().getDay()) // último domingo; cargas de domingo a sábado
 
     botao.disabled = true
-    const { data, error } = await sb.rpc("criar_ponto_emprego", {
-        p_nome: nome,
+    const { data, error } = await sb.rpc("criar_ponto_emprego_guiado", {
+        p_nome: $("emprego-nome").value.trim(),
         p_ancora: ancora,
-        p_fechamento_dia: inicio,
-        p_cargas: cargas
+        p_fechamento_dia: parseInt($("emprego-inicio").value, 10),
+        p_cargas: guiaLerCargas(),
+        p_salario_centavos: t ? lerReaisEmCentavos(t) : null,
+        p_divisor: parseInt($("guia-divisor").value, 10),
+        p_adic_util: parseInt($("guia-ad-util").value, 10),
+        p_adic_sabado: parseInt($("guia-ad-sabado").value, 10),
+        p_adic_domingo: parseInt($("guia-ad-domingo").value, 10),
+        p_adic_feriado: parseInt($("guia-ad-feriado").value, 10)
     })
     botao.disabled = false
 
     if (error) {
-        mostrarMsg(msg, error.message && error.message.includes("Limite")
+        mostrarMsg($("emprego-msg"), error.message && error.message.includes("Limite")
             ? error.message : "Não foi possível criar o emprego. Confira os campos.", "erro")
         return
     }
     fecharModalEmprego()
     pontoEmpregoId = data
     pontoDia = hojeISO()
+    pontoMostrarAba("dia")
     await carregarPonto()
+}
+
+function guiaAvancar() {
+    const erro = guiaValidar(guiaPasso)
+    if (erro) { mostrarMsg($("emprego-msg"), erro, "erro"); return }
+    if (guiaPasso < GUIA_PASSOS) guiaMostrarPasso(guiaPasso + 1)
+    else guiaCriar()
+}
+
+for (let i = 0; i < 7; i++) {
+    $("ponto-dia-" + i).addEventListener("change", guiaAtualizarDias)
+    $("ponto-carga-" + i).addEventListener("input", guiaAtualizarDias)
+}
+document.querySelectorAll("[data-jornada]").forEach(b => {
+    b.addEventListener("click", () => {
+        guiaDivisorManual = false
+        guiaAplicarJornada(GUIA_JORNADAS[b.dataset.jornada])
+    })
+})
+$("emprego-inicio").addEventListener("input", guiaAtualizarCiclo)
+$("guia-salario").addEventListener("input", guiaAtualizarHoraPrevia)
+$("guia-divisor").addEventListener("input", () => { guiaDivisorManual = true; guiaAtualizarHoraPrevia() })
+$("guia-avancar").addEventListener("click", guiaAvancar)
+$("guia-voltar").addEventListener("click", () => {
+    if (guiaPasso === 1) fecharModalEmprego()
+    else guiaMostrarPasso(guiaPasso - 1)
+})
+$("form-emprego").addEventListener("submit", (e) => { e.preventDefault(); guiaAvancar() })
+$("modal-emprego").addEventListener("click", (e) => {
+    if (e.target === $("modal-emprego")) fecharModalEmprego()
 })
 
 // ============================================================
@@ -787,8 +928,13 @@ function renderPontoDinheiro(emp, resumo) {
     linha("Salário base", formatarReais(Number(emp.salario_centavos)))
     linha("Horas por mês", emp.divisor_horas + " h")
     linha("Hora normal", formatarReais(Math.round(hora)))
-    ;[50, 65, 100].forEach(p => {
-        linha("Hora extra " + p + "%", formatarReais(Math.round(hora * (1 + p / 100))))
+    ;[
+        ["Hora extra · dias úteis", emp.adicional_util_pct],
+        ["Hora extra · sábados", emp.adicional_sabado_pct],
+        ["Hora extra · domingos", emp.adicional_domingo_pct],
+        ["Hora extra · feriados", emp.adicional_feriado_pct]
+    ].forEach(([rotulo, p]) => {
+        linha(rotulo + " (" + p + "%)", formatarReais(Math.round(hora * (1 + p / 100))))
     })
 
     const porTaxa = resumo.filter(r => r.adicional_pct !== null)
@@ -809,9 +955,6 @@ function atualizarPreviaSalario() {
     if (!salario || !divisor || divisor < 1) { previa.textContent = ""; return }
     const hora = salario / divisor
     previa.textContent = "Hora normal: " + formatarReais(Math.round(hora))
-        + " · 50%: " + formatarReais(Math.round(hora * 1.5))
-        + " · 65%: " + formatarReais(Math.round(hora * 1.65))
-        + " · 100%: " + formatarReais(Math.round(hora * 2))
 }
 
 function abrirModalSalario() {
@@ -822,6 +965,10 @@ function abrirModalSalario() {
     $("salario-valor").value = emp.salario_centavos
         ? (Number(emp.salario_centavos) / 100).toFixed(2).replace(".", ",") : ""
     $("salario-divisor").value = emp.divisor_horas || 220
+    $("salario-ad-util").value = emp.adicional_util_pct
+    $("salario-ad-sabado").value = emp.adicional_sabado_pct
+    $("salario-ad-domingo").value = emp.adicional_domingo_pct
+    $("salario-ad-feriado").value = emp.adicional_feriado_pct
     atualizarPreviaSalario()
     $("modal-salario").style.display = "flex"
     $("salario-valor").focus()
@@ -855,11 +1002,20 @@ $("form-salario").addEventListener("submit", async (e) => {
     }
     if (!pontoEmpregoId) return
 
+    const adic = ["util", "sabado", "domingo", "feriado"].map(k => parseInt($("salario-ad-" + k).value, 10))
+    if (adic.some(v => !Number.isInteger(v) || v < 0 || v > 300)) {
+        mostrarMsg(msg, "Os adicionais devem ficar entre 0 e 300%.", "erro"); return
+    }
+
     botao.disabled = true
-    const { error } = await sb.rpc("definir_ponto_salario", {
+    const { error } = await sb.rpc("definir_ponto_config", {
         p_emprego: pontoEmpregoId,
         p_salario_centavos: salario,
-        p_divisor: divisor
+        p_divisor: divisor,
+        p_adic_util: adic[0],
+        p_adic_sabado: adic[1],
+        p_adic_domingo: adic[2],
+        p_adic_feriado: adic[3]
     })
     botao.disabled = false
 

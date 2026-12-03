@@ -43,3 +43,5 @@
 .ponto-vt{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums;}
 .ponto-vt b{text-align:right;}
 #ponto-config-salario{margin-top:4px;}
+.guia-item{margin:0 0 10px;font-size:14px;}
+.guia-item small{display:block;color:var(--suave);font-size:12px;}

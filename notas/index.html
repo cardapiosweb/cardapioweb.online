@@ -821,6 +821,7 @@
                 <div id="ocorrencia-adicional-box" style="display:none;">
                     <label for="ocorrencia-adicional">Adicional da hora extra</label>
                     <select id="ocorrencia-adicional">
+                        <option value="auto">Automático (pelo dia)</option>
                         <option value="50">50%</option>
                         <option value="65">65%</option>
                         <option value="100">100%</option>
@@ -841,39 +842,82 @@
         </div>
     </div>
 
-    <!-- Modal: novo emprego -->
+    <!-- Modal: novo emprego (passo a passo) -->
     <div class="modal" id="modal-emprego" style="display:none;">
         <div class="modal-box">
-            <h2>Novo emprego</h2>
+            <h2 id="guia-titulo">Novo emprego</h2>
+            <p class="sub" id="guia-passo" style="margin-bottom:4px;"></p>
+            <div class="prog"><div id="guia-barra"></div></div>
+
             <form id="form-emprego" novalidate>
-                <label for="emprego-nome">Nome</label>
-                <input type="text" id="emprego-nome" maxlength="60" placeholder="Ex: Meu emprego" />
+                <!-- Passo 1 -->
+                <div data-guia="1">
+                    <label for="emprego-nome">Como você quer chamar este emprego?</label>
+                    <input type="text" id="emprego-nome" maxlength="60" placeholder="Ex: Técnica de Qualidade" />
+                </div>
 
-                <label for="emprego-inicio">O ciclo começa no dia</label>
-                <input type="number" id="emprego-inicio" min="1" max="28" inputmode="numeric" value="16" />
+                <!-- Passo 2 -->
+                <div data-guia="2" style="display:none;">
+                    <label for="emprego-inicio">Em que dia do mês a sua folha começa?</label>
+                    <input type="number" id="emprego-inicio" min="1" max="28" inputmode="numeric" value="16" />
+                    <p class="sub" id="guia-ciclo-previa"></p>
+                </div>
 
-                <p class="sub" style="margin-bottom:8px;">Marque os dias em que você trabalha e informe as horas de cada um.</p>
-                <div class="ponto-cargas">
-                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-0" /> Domingo</label><input type="time" id="ponto-carga-0" value="07:00" aria-label="Horas de domingo" /></div>
-                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-1" checked /> Segunda</label><input type="time" id="ponto-carga-1" value="07:00" aria-label="Horas de segunda" /></div>
-                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-2" checked /> Terça</label><input type="time" id="ponto-carga-2" value="07:00" aria-label="Horas de terça" /></div>
-                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-3" checked /> Quarta</label><input type="time" id="ponto-carga-3" value="07:00" aria-label="Horas de quarta" /></div>
-                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-4" checked /> Quinta</label><input type="time" id="ponto-carga-4" value="07:00" aria-label="Horas de quinta" /></div>
-                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-5" checked /> Sexta</label><input type="time" id="ponto-carga-5" value="07:00" aria-label="Horas de sexta" /></div>
-                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-6" /> Sábado</label><input type="time" id="ponto-carga-6" value="07:00" aria-label="Horas de sábado" /></div>
+                <!-- Passo 3 -->
+                <div data-guia="3" style="display:none;">
+                    <p class="sub" style="margin-bottom:8px;">Escolha um modelo ou marque os dias. O campo é a <b>quantidade de horas</b> do dia (08:00 = 8 horas), não o horário de entrada.</p>
+                    <div class="modelos">
+                        <button type="button" data-jornada="40">40 h · seg–sex</button>
+                        <button type="button" data-jornada="44a">44 h · seg–qui 9h + sex 8h</button>
+                        <button type="button" data-jornada="44b">44 h · seg–sáb</button>
+                    </div>
+                    <div class="ponto-cargas">
+                        <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-0" /> Domingo</label><input type="time" id="ponto-carga-0" value="08:00" aria-label="Horas de domingo" /></div>
+                        <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-1" checked /> Segunda</label><input type="time" id="ponto-carga-1" value="08:00" aria-label="Horas de segunda" /></div>
+                        <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-2" checked /> Terça</label><input type="time" id="ponto-carga-2" value="08:00" aria-label="Horas de terça" /></div>
+                        <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-3" checked /> Quarta</label><input type="time" id="ponto-carga-3" value="08:00" aria-label="Horas de quarta" /></div>
+                        <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-4" checked /> Quinta</label><input type="time" id="ponto-carga-4" value="08:00" aria-label="Horas de quinta" /></div>
+                        <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-5" checked /> Sexta</label><input type="time" id="ponto-carga-5" value="08:00" aria-label="Horas de sexta" /></div>
+                        <div class="ponto-dia"><label class="check"><input type="checkbox" id="ponto-dia-6" /> Sábado</label><input type="time" id="ponto-carga-6" value="08:00" aria-label="Horas de sábado" /></div>
+                    </div>
+                    <p class="sub" id="guia-semana"></p>
+                </div>
+
+                <!-- Passo 4 -->
+                <div data-guia="4" style="display:none;">
+                    <label for="guia-salario">Salário base mensal (R$) — opcional</label>
+                    <input type="text" id="guia-salario" inputmode="decimal" placeholder="Ex: 3.500,00" />
+
+                    <label for="guia-divisor">Horas por mês (divisor)</label>
+                    <input type="number" id="guia-divisor" min="1" max="744" inputmode="numeric" value="220" />
+                    <p class="sub" id="guia-divisor-dica" style="margin:-6px 0 8px;"></p>
+                    <p class="sub" id="guia-hora-previa"></p>
+                </div>
+
+                <!-- Passo 5 -->
+                <div data-guia="5" style="display:none;">
+                    <p class="sub" style="margin-bottom:8px;">Quanto a hora extra paga a mais que a hora normal. Confira no seu contrato ou na convenção coletiva.</p>
+                    <div class="ponto-cargas">
+                        <div><label for="guia-ad-util">Dias úteis (%)</label><input type="number" id="guia-ad-util" min="0" max="300" inputmode="numeric" value="50" /></div>
+                        <div><label for="guia-ad-sabado">Sábados (%)</label><input type="number" id="guia-ad-sabado" min="0" max="300" inputmode="numeric" value="50" /></div>
+                        <div><label for="guia-ad-domingo">Domingos (%)</label><input type="number" id="guia-ad-domingo" min="0" max="300" inputmode="numeric" value="100" /></div>
+                        <div><label for="guia-ad-feriado">Feriados (%)</label><input type="number" id="guia-ad-feriado" min="0" max="300" inputmode="numeric" value="100" /></div>
+                    </div>
+                </div>
+
+                <!-- Passo 6 -->
+                <div data-guia="6" style="display:none;">
+                    <div id="guia-resumo"></div>
                 </div>
 
                 <p class="msg" id="emprego-msg" role="status"></p>
                 <div class="modal-acoes">
-                    <button type="button" class="btn btn-sec" id="emprego-cancelar">Cancelar</button>
-                    <button type="submit" class="btn" id="emprego-salvar">Criar emprego</button>
+                    <button type="button" class="btn btn-sec" id="guia-voltar">Cancelar</button>
+                    <button type="button" class="btn" id="guia-avancar">Continuar</button>
                 </div>
             </form>
         </div>
     </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-    <script src="./notas.js"></script>
     <!-- Modal: salário -->
     <div class="modal" id="modal-salario" style="display:none;">
         <div class="modal-box">
@@ -885,6 +929,14 @@
                 <label for="salario-divisor">Horas por mês (divisor)</label>
                 <input type="number" id="salario-divisor" min="1" max="744" inputmode="numeric" value="220" />
                 <p class="sub" style="margin:-6px 0 12px;">44 h semanais = 220 · 40 h = 200 · 36 h = 180.</p>
+
+                <p class="sub" style="margin:4px 0 8px;">Adicional da hora extra (%)</p>
+                <div class="ponto-cargas">
+                    <div><label for="salario-ad-util">Dias úteis</label><input type="number" id="salario-ad-util" min="0" max="300" inputmode="numeric" /></div>
+                    <div><label for="salario-ad-sabado">Sábados</label><input type="number" id="salario-ad-sabado" min="0" max="300" inputmode="numeric" /></div>
+                    <div><label for="salario-ad-domingo">Domingos</label><input type="number" id="salario-ad-domingo" min="0" max="300" inputmode="numeric" /></div>
+                    <div><label for="salario-ad-feriado">Feriados</label><input type="number" id="salario-ad-feriado" min="0" max="300" inputmode="numeric" /></div>
+                </div>
 
                 <p class="sub" id="salario-previa" style="margin:0 0 12px;"></p>
                 <p class="msg" id="salario-msg" role="status"></p>
