@@ -600,6 +600,7 @@
                     <button type="button" class="btn btn-sec" id="ponto-config-salario">Informar salário</button>
 
                     <h2 class="ponto-sub">Emprego</h2>
+                    <button type="button" class="btn btn-sec" id="ponto-editar-jornada" style="margin-bottom:8px;">Editar jornada</button>
                     <button type="button" class="btn-sair" id="ponto-apagar-emprego">Apagar emprego</button>
                 </div>
 
@@ -943,6 +944,36 @@
                 <div class="modal-acoes">
                     <button type="button" class="btn btn-sec" id="salario-cancelar">Cancelar</button>
                     <button type="submit" class="btn" id="salario-salvar">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: editar jornada -->
+    <div class="modal" id="modal-jornada" style="display:none;">
+        <div class="modal-box">
+            <h2>Editar jornada</h2>
+            <p class="sub">A nova jornada vale para todos os dias, inclusive os já passados. O ideal é mudar no começo de um ciclo.</p>
+            <form id="form-jornada" novalidate>
+                <div class="modelos">
+                    <button type="button" data-jor="40">40 h · seg–sex</button>
+                    <button type="button" data-jor="44a">44 h · seg–qui 9h + sex 8h</button>
+                    <button type="button" data-jor="44b">44 h · seg–sáb</button>
+                </div>
+                <div class="ponto-cargas">
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="jor-dia-0" /> Domingo</label><input type="time" id="jor-carga-0" value="08:00" aria-label="Horas de domingo" /></div>
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="jor-dia-1" /> Segunda</label><input type="time" id="jor-carga-1" value="08:00" aria-label="Horas de segunda" /></div>
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="jor-dia-2" /> Terça</label><input type="time" id="jor-carga-2" value="08:00" aria-label="Horas de terça" /></div>
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="jor-dia-3" /> Quarta</label><input type="time" id="jor-carga-3" value="08:00" aria-label="Horas de quarta" /></div>
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="jor-dia-4" /> Quinta</label><input type="time" id="jor-carga-4" value="08:00" aria-label="Horas de quinta" /></div>
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="jor-dia-5" /> Sexta</label><input type="time" id="jor-carga-5" value="08:00" aria-label="Horas de sexta" /></div>
+                    <div class="ponto-dia"><label class="check"><input type="checkbox" id="jor-dia-6" /> Sábado</label><input type="time" id="jor-carga-6" value="08:00" aria-label="Horas de sábado" /></div>
+                </div>
+                <p class="sub" id="jor-semana"></p>
+                <p class="msg" id="jor-msg" role="status"></p>
+                <div class="modal-acoes">
+                    <button type="button" class="btn btn-sec" id="jor-cancelar">Cancelar</button>
+                    <button type="submit" class="btn" id="jor-salvar">Salvar</button>
                 </div>
             </form>
         </div>

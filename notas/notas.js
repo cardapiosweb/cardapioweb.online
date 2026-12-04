@@ -1286,7 +1286,7 @@ function statusEditor(txt, erro) {
     const el = $("editor-status")
     clearTimeout(statusTimer)
     el.textContent = txt
-    el.style.color = erro ? "#b3261e" : ""
+    el.style.color = erro ? "var(--erro)" : ""
     // avisos de sucesso ("Salvo ✓", "Copiado ✓") somem sozinhos
     if (txt.endsWith("✓")) statusTimer = setTimeout(() => { el.textContent = "" }, 2200)
 }

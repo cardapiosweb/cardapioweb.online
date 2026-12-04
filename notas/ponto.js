@@ -1039,3 +1039,109 @@ function pontoMostrarAba(nome) {
 document.querySelectorAll("[data-ponto-aba]").forEach(b => {
     b.addEventListener("click", () => pontoMostrarAba(b.dataset.pontoAba))
 })
+
+
+// ============================================================
+// EDITAR JORNADA
+// ============================================================
+function jorLerCargas() {
+    const cargas = []
+    for (let i = 0; i < 7; i++) {
+        if (!$("jor-dia-" + i).checked) { cargas.push(0); continue }
+        const v = pontoMinutos($("jor-carga-" + i).value)
+        if (!v) return null
+        cargas.push(v)
+    }
+    return cargas
+}
+
+function jorAtualizar() {
+    let semana = 0
+    for (let i = 0; i < 7; i++) {
+        const marcado = $("jor-dia-" + i).checked
+        $("jor-carga-" + i).disabled = !marcado
+        if (marcado) semana += pontoMinutos($("jor-carga-" + i).value) || 0
+    }
+    $("jor-semana").textContent = semana ? "Total semanal: " + pontoHora(semana) + " h" : "Marque pelo menos um dia."
+}
+
+function jorAplicar(cargas) {
+    for (let i = 0; i < 7; i++) {
+        $("jor-dia-" + i).checked = cargas[i] > 0
+        if (cargas[i] > 0) $("jor-carga-" + i).value = pontoHora(cargas[i])
+    }
+    jorAtualizar()
+}
+
+async function abrirModalJornada() {
+    if (!pontoEmpregoId) return
+    $("form-jornada").reset()
+    mostrarMsg($("jor-msg"), "")
+
+    const [re, rc] = await Promise.all([
+        sb.from("ponto_empregos").select("ancora").eq("id", pontoEmpregoId).single(),
+        sb.from("ponto_ciclo").select("posicao, carga_minutos").eq("emprego_id", pontoEmpregoId).order("posicao")
+    ])
+    if (re.error || rc.error || !rc.data.length) {
+        mostrarMsg($("ponto-msg"), "Não foi possível carregar a jornada.", "erro")
+        return
+    }
+
+    const cargas = [0, 0, 0, 0, 0, 0, 0]
+    const n = rc.data.length
+    let aviso = ""
+    if (n === 7) {
+        const [a, m, d] = re.data.ancora.split("-").map(Number)
+        const dow = new Date(a, m - 1, d).getDay() // dia da semana da posição 0
+        rc.data.forEach(r => { cargas[(dow + r.posicao) % 7] = r.carga_minutos })
+    } else {
+        GUIA_JORNADAS["40"].forEach((v, i) => { cargas[i] = v })
+        aviso = "Este emprego usa um ciclo de " + n + " dias. Ao salvar, ele passa a ser semanal."
+    }
+    jorAplicar(cargas)
+    if (aviso) mostrarMsg($("jor-msg"), aviso, "erro")
+    $("modal-jornada").style.display = "flex"
+}
+
+function fecharModalJornada() {
+    $("modal-jornada").style.display = "none"
+}
+
+$("ponto-editar-jornada").addEventListener("click", abrirModalJornada)
+$("jor-cancelar").addEventListener("click", fecharModalJornada)
+$("modal-jornada").addEventListener("click", (e) => {
+    if (e.target === $("modal-jornada")) fecharModalJornada()
+})
+for (let i = 0; i < 7; i++) {
+    $("jor-dia-" + i).addEventListener("change", jorAtualizar)
+    $("jor-carga-" + i).addEventListener("input", jorAtualizar)
+}
+document.querySelectorAll("[data-jor]").forEach(b => {
+    b.addEventListener("click", () => jorAplicar(GUIA_JORNADAS[b.dataset.jor]))
+})
+
+$("form-jornada").addEventListener("submit", async (e) => {
+    e.preventDefault()
+    const msg = $("jor-msg")
+    const botao = $("jor-salvar")
+    const cargas = jorLerCargas()
+
+    if (!cargas) { mostrarMsg(msg, "Informe as horas dos dias marcados.", "erro"); return }
+    if (!cargas.some(v => v > 0)) { mostrarMsg(msg, "Marque pelo menos um dia de trabalho.", "erro"); return }
+    if (!pontoEmpregoId) return
+
+    const ancora = somarDias(hojeISO(), -new Date().getDay()) // último domingo, igual ao cadastro
+
+    botao.disabled = true
+    const { error } = await sb.rpc("editar_ponto_jornada", {
+        p_emprego: pontoEmpregoId,
+        p_ancora: ancora,
+        p_cargas: cargas
+    })
+    botao.disabled = false
+
+    if (error) { mostrarMsg(msg, "Não foi possível salvar a jornada. Tente de novo.", "erro"); return }
+    fecharModalJornada()
+    await carregarPonto()
+    mostrarMsg($("ponto-msg"), "Jornada atualizada.", "ok")
+})
