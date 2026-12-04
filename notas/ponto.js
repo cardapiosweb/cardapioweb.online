@@ -19,6 +19,8 @@ let pontoDia = hojeISO()
 let pontoBatidas = [] // batidas do dia escolhido, de hoje e de ontem
 let pontoToken = 0
 let pontoBatidaEditando = null
+let pontoCicloSel = "" // dia selecionado no calendário do ciclo
+let pontoCicloDados = null // { per, porDia, valoresPorDia }
 
 function pad2(n) { return String(n).padStart(2, "0") }
 
@@ -91,7 +93,10 @@ function limparPonto() {
     $("ponto-emprego").innerHTML = ""
     $("ponto-batidas").innerHTML = ""
     $("ponto-ocorrencias").innerHTML = ""
-    $("ponto-dias-lista").innerHTML = ""
+    $("ponto-cal-grade").innerHTML = ""
+    $("ponto-dia-detalhe").innerHTML = ""
+    pontoCicloDados = null
+    pontoCicloSel = ""
     $("ponto-folha").innerHTML = ""
     $("ponto-extrato-ciclo").innerHTML = ""
     $("ponto-dinheiro-corpo").innerHTML = ""
@@ -190,7 +195,7 @@ async function carregarPonto() {
 
     renderPontoBatidas()
     renderPontoOcorrencias(ro.data || [])
-    renderPontoDias(linhas, rv.data || [])
+    renderPontoDias(linhas, rv.data || [], per)
     renderPontoDinheiro(emp, rr.data || [])
 }
 
@@ -269,57 +274,108 @@ function renderPontoOcorrencias(lista) {
     })
 }
 
-function renderPontoDias(linhas, valores) {
-    const lista = $("ponto-dias-lista")
-    lista.innerHTML = ""
+function renderPontoDias(linhas, valores, per) {
+    const porDia = {}
+    linhas.forEach(l => { porDia[l.dia] = l })
     const valoresPorDia = {}
     ;(valores || []).forEach(v => { valoresPorDia[v.dia] = v })
+    pontoCicloDados = { per, porDia, valoresPorDia }
 
-    // só dias com alguma coisa: carga prevista, batidas ou ocorrências
-    const uteis = linhas.filter(l => l.previsto_min > 0 || l.batidas > 0 || l.ocorrencias.length > 0)
-        .sort((a, b) => (a.dia < b.dia ? 1 : -1))
+    const hoje = hojeISO()
+    if (!pontoCicloSel || pontoCicloSel < per.ini || pontoCicloSel > per.fim || pontoCicloSel > hoje) {
+        pontoCicloSel = pontoDia
+    }
+    renderPontoCalendario()
+}
 
-    if (!uteis.length) {
-        const p = document.createElement("p")
-        p.className = "sub"
-        p.textContent = "Nenhum dia com jornada neste ciclo ainda."
-        lista.appendChild(p)
-        return
+// Calendário do ciclo: do primeiro ao último dia da folha, em grade de domingo a sábado
+function renderPontoCalendario() {
+    const d = pontoCicloDados
+    const grade = $("ponto-cal-grade")
+    grade.innerHTML = ""
+    if (!d) { $("ponto-dia-detalhe").innerHTML = ""; return }
+
+    const hoje = hojeISO()
+    const [a, m, dd] = d.per.ini.split("-").map(Number)
+    const vazios = new Date(a, m - 1, dd).getDay() // 0 = domingo
+    for (let i = 0; i < vazios; i++) grade.appendChild(document.createElement("span"))
+
+    let iso = d.per.ini
+    let primeiro = true
+    while (iso <= d.per.fim) {
+        const dia = iso
+        const [ya, ym, yd] = dia.split("-").map(Number)
+        const l = d.porDia[dia]
+
+        let marca = ""
+        if (dia <= hoje && l) {
+            if (l.saldo_min < 0) marca = "marca neg"
+            else if (l.batidas > 0 || l.saldo_min > 0) marca = "marca"
+            else if (l.ocorrencias.length > 0) marca = "marca neu"
+            else if (l.previsto_min === 0) marca = "folga"
+        }
+
+        const b = document.createElement("button")
+        b.type = "button"
+        b.textContent = String(yd)
+        b.className = (dia === pontoCicloSel ? "sel " : "") + (dia === hoje ? "hoje " : "") + marca
+        b.disabled = dia > hoje
+        b.setAttribute("aria-label", rotuloDia(dia))
+
+        if (primeiro || yd === 1) {
+            const mes = document.createElement("small")
+            mes.textContent = new Date(ya, ym - 1, 1).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")
+            b.appendChild(mes)
+        }
+        primeiro = false
+
+        b.addEventListener("click", () => { pontoCicloSel = dia; renderPontoCalendario() })
+        grade.appendChild(b)
+        iso = somarDias(iso, 1)
     }
 
-    uteis.forEach(l => {
-        const item = document.createElement("div")
-        item.className = "lanc-item ponto-linha" + (l.dia === pontoDia ? " sel" : "")
-        item.tabIndex = 0
-        item.setAttribute("role", "button")
+    renderPontoDetalheCiclo()
+}
 
-        const topo = document.createElement("div")
-        topo.className = "lanc-topo"
-        const d = document.createElement("strong")
-        d.textContent = pontoRotuloCurto(l.dia)
-        topo.appendChild(d)
-        const s = document.createElement("span")
-        s.className = "lanc-valor " + (l.saldo_min < 0 ? "saida" : (l.saldo_min > 0 ? "entrada" : ""))
-        s.textContent = pontoHora(l.saldo_min, true) + (l.paga ? " P" : "")
-        topo.appendChild(s)
-        item.appendChild(topo)
+// Cartão com o resumo do dia tocado no calendário
+function renderPontoDetalheCiclo() {
+    const box = $("ponto-dia-detalhe")
+    box.innerHTML = ""
+    const d = pontoCicloDados
+    if (!d || !pontoCicloSel) return
 
-        const partes = ["Trabalhado " + pontoHora(l.trabalhado_min) + " de " + pontoHora(l.previsto_min)]
-        l.ocorrencias.forEach(t => partes.push(PONTO_TIPOS[t] || t))
-        const vd = valoresPorDia[l.dia]
-        if (vd) partes.push("Extra " + formatarReais(Number(vd.valor_centavos)) + " (" + vd.adicional_pct + "%)")
-        const m = document.createElement("p")
-        m.className = "meta"
-        m.textContent = partes.join(" · ")
-        item.appendChild(m)
+    const dia = pontoCicloSel
+    const l = d.porDia[dia] || { previsto_min: 0, trabalhado_min: 0, saldo_min: 0, paga: false, ocorrencias: [] }
 
-        const abrir = () => { pontoDia = l.dia; pontoMostrarAba("dia"); carregarPonto() }
-        item.addEventListener("click", abrir)
-        item.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir() }
-        })
-        lista.appendChild(item)
-    })
+    const item = document.createElement("div")
+    item.className = "lanc-item"
+
+    const topo = document.createElement("div")
+    topo.className = "lanc-topo"
+    const t = document.createElement("strong")
+    t.textContent = pontoRotuloCurto(dia)
+    topo.appendChild(t)
+    const s = document.createElement("span")
+    s.className = "lanc-valor " + (l.saldo_min < 0 ? "saida" : (l.saldo_min > 0 ? "entrada" : ""))
+    s.textContent = pontoHora(l.saldo_min, true) + (l.paga ? " P" : "")
+    topo.appendChild(s)
+    item.appendChild(topo)
+
+    const partes = ["Trabalhado " + pontoHora(l.trabalhado_min) + " de " + pontoHora(l.previsto_min)]
+    l.ocorrencias.forEach(o => partes.push(PONTO_TIPOS[o] || o))
+    const vd = d.valoresPorDia[dia]
+    if (vd) partes.push("Extra " + formatarReais(Number(vd.valor_centavos)) + " (" + vd.adicional_pct + "%)")
+    const m = document.createElement("p")
+    m.className = "meta"
+    m.textContent = partes.join(" · ")
+    item.appendChild(m)
+
+    item.appendChild(criarBotao("Abrir este dia", () => {
+        pontoDia = dia
+        pontoMostrarAba("dia")
+        carregarPonto()
+    }))
+    box.appendChild(item)
 }
 
 // ---------- Eventos da tela ----------

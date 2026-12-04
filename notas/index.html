@@ -418,11 +418,6 @@
             <h1>Dia a dia</h1>
             <p class="sub">Seus lugares, caixinhas, notas e movimentações da carteira, dia por dia.</p>
 
-            <div class="mes-nav">
-                <button type="button" id="dia-anterior" aria-label="Dia anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-                <strong id="dia-rotulo"></strong>
-                <button type="button" id="dia-proximo" aria-label="Próximo dia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-            </div>
             <div class="calendario" id="dia-calendario">
                 <div class="cal-cab">
                     <button type="button" id="cal-mes-ant" aria-label="Mês anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -435,6 +430,11 @@
                 </div>
             </div>
             <button type="button" class="btn-sair" id="cal-toggle" style="margin:0 0 12px;">Ocultar calendário</button>
+            <div class="mes-nav" style="margin-top:0;">
+                <button type="button" id="dia-anterior" aria-label="Dia anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+                <strong id="dia-rotulo"></strong>
+                <button type="button" id="dia-proximo" aria-label="Próximo dia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            </div>
             <button type="button" class="btn btn-sec btn-auto" id="dia-hoje" style="display:none;margin-bottom:10px;">Voltar para hoje</button>
             <button type="button" class="btn btn-auto so-fab" id="btn-nova-nota">+ Nova nota</button>
             <p class="msg" id="dias-msg" role="status"></p>
@@ -623,7 +623,12 @@
                     </div>
 
                     <h2 class="ponto-sub">Dias do ciclo</h2>
-                    <div id="ponto-dias-lista"></div>
+                    <div class="calendario" id="ponto-cal">
+                        <div class="cal-semana" aria-hidden="true"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>
+                        <div class="cal-grade" id="ponto-cal-grade"></div>
+                    </div>
+                    <div class="ponto-cal-legenda"><span>Com batida</span><span class="neg">Devendo horas</span><span class="neu">Ocorrência</span></div>
+                    <div id="ponto-dia-detalhe"></div>
                 </div>
 
                 <!-- Aba Salário -->
