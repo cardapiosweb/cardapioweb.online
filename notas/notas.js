@@ -521,8 +521,8 @@ function mostrarAbaApp(aba) {
         $("aba-" + a).classList.toggle("ativa", a === aba)
         $("painel-" + a).style.display = a === aba ? "" : "none"
     })
-    // "Mais" fica marcada quando a aba aberta mora dentro dele
-    $("aba-mais").classList.toggle("ativa", aba === "lugares" || aba === "ponto")
+    // o botão do menu fica marcado quando a aba aberta mora dentro dele
+    $("aba-mais").classList.toggle("ativa", aba === "lugares")
     $("modal-mais").style.display = "none"
     if (aba === "metas" && !metaAberta) carregarMetas()
     if (aba === "dias") carregarDias()
@@ -532,6 +532,7 @@ function mostrarAbaApp(aba) {
 }
 
 $("aba-mais").addEventListener("click", () => { $("modal-mais").style.display = "flex" })
+$("btn-sair").addEventListener("click", () => { $("modal-mais").style.display = "none" })
 $("modal-mais").addEventListener("click", (e) => {
     if (e.target === $("modal-mais")) $("modal-mais").style.display = "none"
 })
@@ -1470,7 +1471,7 @@ let diaAtual = hojeISO()
 let diaRecolhido = lerRecolhidoHoje()
 
 let calMes = mesIni(hojeISO()) // mês mostrado no calendário ("AAAA-MM-01")
-let calAberto = true
+let calAberto = false
 let calMarcas = new Set() // dias do mês com algum registro
 let calToken = 0
 
@@ -1496,7 +1497,7 @@ function atualizarNavDia() {
 
 // Calendário do mês. O dia escolhido fica destacado; hoje tem borda; dias com registro têm um ponto.
 function renderCalendario() {
-    $("cal-corpo").style.display = calAberto ? "" : "none"
+    $("dia-calendario").style.display = calAberto ? "" : "none"
     $("cal-toggle").textContent = calAberto ? "Ocultar calendário" : "Mostrar calendário"
     $("cal-titulo").textContent = rotuloMes(calMes)
     $("cal-mes-prox").disabled = calMes >= mesIni(hojeISO())

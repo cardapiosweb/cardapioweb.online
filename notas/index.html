@@ -355,6 +355,27 @@
         .caixinha.pop-marcou{animation:marcou .38s var(--ease);}
         .confete{position:fixed;top:-16px;z-index:90;width:9px;height:14px;border-radius:2px;pointer-events:none;animation:cai 1.8s ease-in forwards;}
         @keyframes cai{to{transform:translate(var(--dx),108vh) rotate(var(--rot));}}
+
+        /* Menu no canto superior direito */
+        .topo-app{justify-content:flex-end;margin-bottom:8px;}
+        .menu-btn{flex:none;display:grid;place-items:center;width:40px;height:40px;border:1.5px solid var(--linha);border-radius:12px;background:transparent;color:var(--texto);cursor:pointer;transition:transform .12s var(--ease),border-color .2s,color .2s;}
+        .menu-btn:active{transform:scale(.92);}
+        .menu-btn.ativa{border-color:var(--acento);color:var(--acento);}
+        .menu-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
+        .menu-fundo{position:fixed;inset:0;z-index:60;align-items:flex-start;justify-content:flex-end;padding:calc(10px + var(--seguro-topo)) 14px 14px;background:rgba(10,9,7,.35);animation:fade .15s ease-out;}
+        .menu-pop{width:min(300px,100%);padding:14px;border:1px solid var(--linha);border-radius:var(--r-lg);background:var(--card);box-shadow:var(--sombra);transform-origin:top right;animation:dialog .18s var(--ease);}
+        .menu-conta{padding:2px 4px 12px;border-bottom:1px solid var(--linha);}
+        .menu-conta small{display:block;color:var(--suave);font-size:12px;}
+        .menu-conta #app-email{color:var(--texto);font-size:14px;font-weight:600;}
+        .menu-rotulo{margin:14px 4px 6px;color:var(--suave);font-size:12px;font-weight:600;}
+        .menu-item{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 12px;border:0;border-radius:12px;background:transparent;color:var(--texto);font-size:15px;font-weight:600;text-align:left;cursor:pointer;transition:background .2s,transform .12s var(--ease);}
+        .menu-item:active{transform:scale(.98);background:var(--acento-suave);}
+        .menu-item.ativa{background:var(--acento-suave);}
+        .menu-item svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+        .menu-sair{margin-top:14px;border-top:1px solid var(--linha);border-radius:0 0 12px 12px;color:var(--erro);}
+        .menu-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0;padding:4px;border-radius:12px;background:var(--bg);}
+        .menu-seg button{min-height:38px;padding:0;border:0;border-radius:9px;font-size:12px;}
+        .menu-seg button.sel{background:var(--acento);color:var(--acento-texto);}
     </style>
     <link rel="stylesheet" href="./ponto.css">
 </head>
@@ -409,8 +430,7 @@
     <!-- App -->
     <section class="tela larga" id="tela-app">
         <div class="topo-app">
-            <p id="app-email"></p>
-            <button type="button" class="btn-sair" id="btn-sair">Sair</button>
+            <button type="button" class="menu-btn" id="aba-mais" aria-label="Menu" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
         </div>
 
         <!-- Dia a dia (tela inicial) -->
@@ -679,9 +699,9 @@
                 <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12v4"/><path d="M4 7v10a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14" r="1"/></svg></span>
                 <span>Carteira</span>
             </button>
-            <button type="button" id="aba-mais">
-                <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></span>
-                <span>Mais</span>
+            <button type="button" id="aba-ponto">
+                <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                <span>Ponto</span>
             </button>
         </nav>
 
@@ -817,18 +837,31 @@
         </div>
     </div>
 
-    <!-- Modal: Mais -->
-    <div class="modal" id="modal-mais" style="display:none;">
-        <div class="modal-box">
-            <h2>Mais</h2>
-            <button type="button" class="btn btn-sec" id="aba-lugares" style="margin-bottom:8px;">Lugares</button>
-            <button type="button" class="btn btn-sec" id="aba-ponto" style="margin-bottom:8px;">Ponto</button>
-            <p class="sub" style="margin:14px 0 8px;">Aparência</p>
-            <div class="modelos" id="tema-opcoes" style="margin-bottom:calc(16px + env(safe-area-inset-bottom,0px));">
+    <!-- Menu (canto superior direito) -->
+    <div class="menu-fundo" id="modal-mais" style="display:none;">
+        <div class="menu-pop">
+            <div class="menu-conta">
+                <small>Conta</small>
+                <p id="app-email"></p>
+            </div>
+
+            <p class="menu-rotulo">Ferramentas</p>
+            <button type="button" class="menu-item" id="aba-lugares">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                <span>Lugares</span>
+            </button>
+
+            <p class="menu-rotulo">Aparência</p>
+            <div class="modelos menu-seg" id="tema-opcoes">
                 <button type="button" data-tema="auto">Automático</button>
                 <button type="button" data-tema="claro">Claro</button>
                 <button type="button" data-tema="escuro">Escuro</button>
             </div>
+
+            <button type="button" class="menu-item menu-sair" id="btn-sair">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 8l4 4-4 4M20 12H9"/></svg>
+                <span>Sair da conta</span>
+            </button>
         </div>
     </div>
 
