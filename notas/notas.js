@@ -1469,6 +1469,11 @@ function salvarRecolhidoHoje(v) {
 let diaAtual = hojeISO()
 let diaRecolhido = lerRecolhidoHoje()
 
+let calMes = mesIni(hojeISO()) // mês mostrado no calendário ("AAAA-MM-01")
+let calAberto = true
+let calMarcas = new Set() // dias do mês com algum registro
+let calToken = 0
+
 function somarDias(iso, n) {
     const [a, m, d] = iso.split("-").map(Number)
     const x = new Date(a, m - 1, d + n)
@@ -1486,41 +1491,71 @@ function atualizarNavDia() {
     $("dia-rotulo").textContent = rotuloDia(diaAtual)
     $("dia-proximo").disabled = diaAtual >= hojeISO()
     $("dia-hoje").style.display = diaAtual === hojeISO() ? "none" : ""
-    renderFaixaDias()
+    renderCalendario()
 }
 
-// Faixa com 7 dias. O dia escolhido sempre aparece nela; hoje é o limite à direita.
-function renderFaixaDias() {
-    const faixa = $("dia-faixa")
-    faixa.innerHTML = ""
+// Calendário do mês. O dia escolhido fica destacado; hoje tem borda; dias com registro têm um ponto.
+function renderCalendario() {
+    $("cal-corpo").style.display = calAberto ? "" : "none"
+    $("cal-toggle").textContent = calAberto ? "Ocultar calendário" : "Mostrar calendário"
+    $("cal-titulo").textContent = rotuloMes(calMes)
+    $("cal-mes-prox").disabled = calMes >= mesIni(hojeISO())
+
+    const grade = $("cal-grade")
+    grade.innerHTML = ""
     const hoje = hojeISO()
-    let fim = somarDias(diaAtual, 3)
-    if (fim > hoje) fim = hoje
+    const [a, m] = calMes.split("-").map(Number)
+    const vazios = new Date(a, m - 1, 1).getDay() // 0 = domingo
+    const total = new Date(a, m, 0).getDate()
 
-    for (let i = 6; i >= 0; i--) {
-        const iso = somarDias(fim, -i)
-        const [a, m, d] = iso.split("-").map(Number)
+    for (let i = 0; i < vazios; i++) grade.appendChild(document.createElement("span"))
 
+    for (let d = 1; d <= total; d++) {
+        const iso = calMes.slice(0, 8) + String(d).padStart(2, "0")
         const b = document.createElement("button")
         b.type = "button"
-        b.className = (iso === diaAtual ? "sel " : "") + (iso === hoje ? "hoje" : "")
+        b.textContent = String(d)
+        b.className = (iso === diaAtual ? "sel " : "") + (iso === hoje ? "hoje " : "") + (calMarcas.has(iso) ? "marca" : "")
+        b.disabled = iso > hoje
         b.setAttribute("aria-label", rotuloDia(iso))
-
-        const sem = document.createElement("small")
-        sem.textContent = new Date(a, m - 1, d).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")
-        const num = document.createElement("b")
-        num.textContent = String(d)
-
-        b.appendChild(sem)
-        b.appendChild(num)
         b.addEventListener("click", () => { if (iso !== diaAtual) definirDia(iso) })
-        faixa.appendChild(b)
+        grade.appendChild(b)
     }
 }
+
+// Busca quais dias do mês têm registro (só para os pontinhos)
+async function carregarMarcasCal() {
+    const mes = calMes
+    const token = ++calToken
+    const { data, error } = await sb.from("linha_do_tempo").select("dia")
+        .gte("dia", mes).lt("dia", somarMeses(mes, 1))
+    if (token !== calToken || mes !== calMes || error) return
+    calMarcas = new Set((data || []).map(r => r.dia))
+    renderCalendario()
+}
+
+$("cal-mes-ant").addEventListener("click", () => {
+    calMes = somarMeses(calMes, -1)
+    calMarcas = new Set()
+    renderCalendario()
+    carregarMarcasCal()
+})
+$("cal-mes-prox").addEventListener("click", () => {
+    if (calMes >= mesIni(hojeISO())) return
+    calMes = somarMeses(calMes, 1)
+    calMarcas = new Set()
+    renderCalendario()
+    carregarMarcasCal()
+})
+$("cal-toggle").addEventListener("click", () => {
+    calAberto = !calAberto
+    renderCalendario()
+})
 
 function definirDia(iso) {
     dirDia = iso > diaAtual ? "dir" : "esq"
     diaAtual = iso
+    if (calMes !== mesIni(iso)) { calMes = mesIni(iso); calMarcas = new Set() }
     diaRecolhido = iso === hojeISO() ? lerRecolhidoHoje() : false
     return carregarDias()
 }
@@ -1528,6 +1563,8 @@ function definirDia(iso) {
 function limparDias() {
     itensDias = []
     diaAtual = hojeISO()
+    calMes = mesIni(hojeISO())
+    calMarcas = new Set()
     diaRecolhido = lerRecolhidoHoje()
     $("dias-lista").innerHTML = ""
     mostrarMsg($("dias-msg"), "")
@@ -1550,6 +1587,7 @@ async function carregarDias() {
 
     itensDias = data || []
     renderDias()
+    carregarMarcasCal()
 }
 
 function resumoDia() {
@@ -1799,7 +1837,7 @@ let toqueY = null
 $("painel-dias").addEventListener("touchstart", (e) => {
     toqueX = null
     if (e.touches.length !== 1) return
-    if (e.target.closest && e.target.closest(".faixa-dias")) return // a faixa rola na horizontal
+    if (e.target.closest && e.target.closest(".calendario")) return // não troca de dia ao tocar no calendário
     toqueX = e.touches[0].clientX
     toqueY = e.touches[0].clientY
 }, { passive: true })
@@ -1814,6 +1852,51 @@ $("painel-dias").addEventListener("touchend", (e) => {
     if (dx > 0) definirDia(somarDias(diaAtual, -1))
     else if (diaAtual < hojeISO()) definirDia(somarDias(diaAtual, 1))
 }, { passive: true })
+
+// ---------- Tema (Automático / Claro / Escuro) ----------
+const TEMA_COR = { claro: "#f6f5f2", escuro: "#141311" }
+
+function lerTema() {
+    try {
+        const t = localStorage.getItem("notas_tema")
+        return t === "claro" || t === "escuro" ? t : "auto"
+    } catch (_) { return "auto" }
+}
+
+function salvarTema(t) {
+    try {
+        if (t === "auto") localStorage.removeItem("notas_tema")
+        else localStorage.setItem("notas_tema", t)
+    } catch (_) {}
+}
+
+function aplicarTema(t) {
+    const raiz = document.documentElement
+    const forcado = t === "claro" || t === "escuro"
+    if (forcado) {
+        raiz.dataset.tema = t
+        raiz.style.colorScheme = t === "escuro" ? "dark" : "light"
+    } else {
+        delete raiz.dataset.tema
+        raiz.style.colorScheme = ""
+    }
+    // cor da barra do navegador/celular
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => {
+        const meta = (m.media || "").includes("dark") ? "escuro" : "claro"
+        m.content = TEMA_COR[forcado ? t : meta]
+    })
+    document.querySelectorAll("#tema-opcoes button").forEach(b => {
+        b.classList.toggle("sel", b.dataset.tema === t)
+    })
+}
+
+document.querySelectorAll("#tema-opcoes button").forEach(b => {
+    b.addEventListener("click", () => {
+        salvarTema(b.dataset.tema)
+        aplicarTema(b.dataset.tema)
+    })
+})
+aplicarTema(lerTema())
 
 // ---------- App instalável ----------
 if ("serviceWorker" in navigator) {

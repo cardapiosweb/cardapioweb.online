@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
     <title>Notas</title>
+    <script>try{var t=localStorage.getItem("notas_tema");if(t==="claro"||t==="escuro")document.documentElement.dataset.tema=t}catch(e){}</script>
     <link rel="manifest" href="./manifest.json">
     <link rel="apple-touch-icon" href="./apple-touch-icon.png">
     <meta name="mobile-web-app-capable" content="yes">
@@ -31,7 +32,7 @@
             --n-amarelo:#fff4c2;--n-verde:#d9f2df;--n-azul:#d8e8fb;--n-rosa:#fbdcea;--n-texto:#222222;
         }
         @media (prefers-color-scheme: dark){
-            :root{
+            :root:not([data-tema="claro"]){
                 --bg:#141311;--card:#1e1d1a;--texto:#f1eee8;--suave:#a39e94;--linha:#34312c;
                 --acento:#5fb59d;--acento-texto:#10231d;--acento-suave:#1f3029;
                 --erro:#e5857a;--ok:#5fb59d;
@@ -41,6 +42,16 @@
                 --n-amarelo:#4a4320;--n-verde:#1f3d2a;--n-azul:#1f3550;--n-rosa:#4a2538;--n-texto:#f1eee8;
             }
         }
+        :root[data-tema="escuro"]{
+            --bg:#141311;--card:#1e1d1a;--texto:#f1eee8;--suave:#a39e94;--linha:#34312c;
+            --acento:#5fb59d;--acento-texto:#10231d;--acento-suave:#1f3029;
+            --erro:#e5857a;--ok:#5fb59d;
+            --anel:rgba(95,181,157,.32);
+            --nav-bg:rgba(30,29,26,.92);
+            --sombra:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35);
+            --n-amarelo:#4a4320;--n-verde:#1f3d2a;--n-azul:#1f3550;--n-rosa:#4a2538;--n-texto:#f1eee8;
+        }
+        .modelos button.sel{background:var(--acento-suave);border-color:var(--acento);}
 
         /* ============ Base ============ */
         *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
@@ -286,6 +297,25 @@
         .faixa-dias button.sel{background:var(--acento);border-color:var(--acento);color:var(--acento-texto);}
         .faixa-dias button.sel small{color:inherit;opacity:.85;}
 
+        /* Dia a dia: calendário do mês */
+        .calendario{margin:0 0 10px;padding:10px;border:1px solid var(--linha);border-radius:var(--r-md);background:var(--bg);}
+        .cal-cab{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+        .cal-cab strong{flex:1;text-align:center;font-size:15px;}
+        .cal-cab strong::first-letter{text-transform:uppercase;}
+        .cal-cab button{flex:none;width:40px;height:40px;border:1.5px solid var(--linha);border-radius:12px;background:transparent;color:var(--texto);cursor:pointer;transition:transform .12s var(--ease),opacity .2s;}
+        .cal-cab button:active{transform:scale(.92);}
+        .cal-cab button:disabled{opacity:.3;cursor:default;}
+        .cal-cab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
+        .cal-semana,.cal-grade{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+        .cal-semana span{padding:2px 0;text-align:center;font-size:11px;font-weight:600;color:var(--suave);}
+        .cal-grade button{position:relative;min-height:42px;padding:0;border:1.5px solid transparent;border-radius:12px;background:transparent;color:var(--texto);font-size:15px;font-variant-numeric:tabular-nums;cursor:pointer;transition:transform .12s var(--ease),background .2s;}
+        .cal-grade button:active{transform:scale(.92);}
+        .cal-grade button:disabled{opacity:.3;cursor:default;}
+        .cal-grade button.hoje{border-color:var(--acento);font-weight:700;}
+        .cal-grade button.sel{background:var(--acento);border-color:var(--acento);color:var(--acento-texto);font-weight:700;}
+        .cal-grade button.marca::after{content:"";position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--acento);}
+        .cal-grade button.sel.marca::after{background:var(--acento-texto);}
+
         /* Dia a dia: resumo do dia */
         .dia-resumo{display:block;width:100%;margin:8px 0 16px;padding:12px 14px;border:0;border-radius:var(--r-md);background:var(--acento-suave);color:var(--texto);text-align:left;cursor:pointer;transition:transform .12s var(--ease);}
         .dia-resumo:active{transform:scale(.99);}
@@ -393,7 +423,18 @@
                 <strong id="dia-rotulo"></strong>
                 <button type="button" id="dia-proximo" aria-label="Próximo dia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
             </div>
-            <div class="faixa-dias" id="dia-faixa" aria-label="Últimos dias"></div>
+            <div class="calendario" id="dia-calendario">
+                <div class="cal-cab">
+                    <button type="button" id="cal-mes-ant" aria-label="Mês anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+                    <strong id="cal-titulo"></strong>
+                    <button type="button" id="cal-mes-prox" aria-label="Próximo mês"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+                </div>
+                <div id="cal-corpo">
+                    <div class="cal-semana" aria-hidden="true"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>
+                    <div class="cal-grade" id="cal-grade"></div>
+                </div>
+            </div>
+            <button type="button" class="btn-sair" id="cal-toggle" style="margin:0 0 12px;">Ocultar calendário</button>
             <button type="button" class="btn btn-sec btn-auto" id="dia-hoje" style="display:none;margin-bottom:10px;">Voltar para hoje</button>
             <button type="button" class="btn btn-auto so-fab" id="btn-nova-nota">+ Nova nota</button>
             <p class="msg" id="dias-msg" role="status"></p>
@@ -776,7 +817,13 @@
         <div class="modal-box">
             <h2>Mais</h2>
             <button type="button" class="btn btn-sec" id="aba-lugares" style="margin-bottom:8px;">Lugares</button>
-            <button type="button" class="btn btn-sec" id="aba-ponto" style="margin-bottom:calc(16px + env(safe-area-inset-bottom,0px));">Ponto</button>
+            <button type="button" class="btn btn-sec" id="aba-ponto" style="margin-bottom:8px;">Ponto</button>
+            <p class="sub" style="margin:14px 0 8px;">Aparência</p>
+            <div class="modelos" id="tema-opcoes" style="margin-bottom:calc(16px + env(safe-area-inset-bottom,0px));">
+                <button type="button" data-tema="auto">Automático</button>
+                <button type="button" data-tema="claro">Claro</button>
+                <button type="button" data-tema="escuro">Escuro</button>
+            </div>
         </div>
     </div>
 
