@@ -21,6 +21,7 @@ let pontoToken = 0
 let pontoBatidaEditando = null
 let pontoCicloSel = "" // dia selecionado no calendário do ciclo
 let pontoCicloDados = null // { per, porDia, valoresPorDia }
+let pontoLimpezaFeita = new Set() // empregos já limpos nesta abertura do app
 
 function pad2(n) { return String(n).padStart(2, "0") }
 
@@ -97,6 +98,7 @@ function limparPonto() {
     $("ponto-dia-detalhe").innerHTML = ""
     pontoCicloDados = null
     pontoCicloSel = ""
+    pontoLimpezaFeita.clear()
     $("ponto-folha").innerHTML = ""
     $("ponto-extrato-ciclo").innerHTML = ""
     $("ponto-dinheiro-corpo").innerHTML = ""
@@ -142,6 +144,12 @@ async function carregarPonto() {
     if (vazio) return
 
     const emp = pontoEmpregos.find(e => e.id === pontoEmpregoId)
+    // limpeza automática: uma vez por abertura do app, mantém o ciclo atual e os 2 últimos completos
+    if (!pontoLimpezaFeita.has(emp.id)) {
+        pontoLimpezaFeita.add(emp.id)
+        await sb.rpc("ponto_limpar_antigos", { p_emprego: emp.id })
+        if (token !== pontoToken) return
+    }
     const hoje = hojeISO()
     const ontem = somarDias(hoje, -1)
     const per = pontoPeriodo(emp.fechamento_dia, hoje)
@@ -768,7 +776,7 @@ $("modal-emprego").addEventListener("click", (e) => {
 // ============================================================
 let pontoTituloOriginal = ""
 
-// Ciclo atual e os 5 anteriores
+// Ciclo atual e os 2 completos anteriores (o resto é apagado pela limpeza)
 function pontoPreencherCiclos() {
     const sel = $("ponto-extrato-ciclo")
     const emp = pontoEmpregos.find(e => e.id === pontoEmpregoId)
@@ -776,7 +784,7 @@ function pontoPreencherCiclos() {
     sel.innerHTML = ""
     if (!emp) return
     let per = pontoPeriodo(emp.fechamento_dia, hojeISO())
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 3; i++) {
         const op = document.createElement("option")
         op.value = per.ini + "|" + per.fim
         op.textContent = formatarData(per.ini) + " a " + formatarData(per.fim) + (i === 0 ? " (atual)" : "")
