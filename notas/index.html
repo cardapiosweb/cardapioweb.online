@@ -562,6 +562,15 @@
                 <button type="button" id="mes-proximo" aria-label="Próximo mês"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
             </div>
 
+            <div id="carteira-cal">
+                <div class="calendario">
+                    <div class="cal-semana" aria-hidden="true"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>
+                    <div class="cal-grade" id="carteira-cal-grade"></div>
+                </div>
+                <div class="ponto-cal-legenda"><span>Entrada</span><span class="neg">Saída</span></div>
+            </div>
+            <button type="button" class="btn-sair" id="carteira-cal-toggle" style="margin:0 0 12px;">Ocultar calendário</button>
+
             <div class="saldo-box">
                 <div class="saldo-linha">
                     <span class="kpi"><small>Entradas</small><strong id="mes-entradas">R$ 0,00</strong></span>
