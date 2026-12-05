@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-const CACHE = "notas-v16"
-=======
-const CACHE = "notas-v15"
->>>>>>> 2e6e241c9db37b766d93fbf941b6d17a22af61cc
+const CACHE = "notas-v17"
 
 self.addEventListener("install", () => {
     self.skipWaiting()
