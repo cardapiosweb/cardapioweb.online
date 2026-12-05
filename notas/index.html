@@ -376,6 +376,15 @@
         .menu-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0;padding:4px;border-radius:12px;background:var(--bg);}
         .menu-seg button{min-height:38px;padding:0;border:0;border-radius:9px;font-size:12px;}
         .menu-seg button.sel{background:var(--acento);color:var(--acento-texto);}
+
+        /* Carteira: calendário do mês e filtro por dia */
+        .cal-grade button.c-ent::after,.cal-grade button.c-sai::before{content:"";position:absolute;bottom:5px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;}
+        .cal-grade button.c-ent::after{background:var(--acento);}
+        .cal-grade button.c-sai::before{background:var(--erro);}
+        .cal-grade button.c-ent.c-sai::after{margin-left:1px;}
+        .cal-grade button.c-ent.c-sai::before{margin-left:-6px;}
+        .cal-grade button.sel.c-ent::after,.cal-grade button.sel.c-sai::before{background:var(--acento-texto);}
+        .carteira-filtro{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;font-size:14px;font-weight:600;}
     </style>
     <link rel="stylesheet" href="./ponto.css">
 </head>
@@ -561,11 +570,24 @@
                 </div>
             </div>
 
+            <div id="carteira-cal">
+                <div class="calendario">
+                    <div class="cal-semana" aria-hidden="true"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>
+                    <div class="cal-grade" id="carteira-cal-grade"></div>
+                </div>
+                <div class="ponto-cal-legenda"><span>Entrada</span><span class="neg">Saída</span></div>
+            </div>
+            <button type="button" class="btn-sair" id="carteira-cal-toggle" style="margin:0 0 12px;">Ocultar calendário</button>
+
             <div class="carteira-botoes">
                 <button type="button" class="btn" id="btn-entrada">+ Entrada</button>
                 <button type="button" class="btn btn-sec" id="btn-saida">− Saída</button>
             </div>
             <p class="msg" id="carteira-msg" role="status"></p>
+            <div class="carteira-filtro" id="carteira-filtro" style="display:none;">
+                <span id="carteira-filtro-rotulo"></span>
+                <button type="button" class="btn-sair" id="carteira-ver-mes">Ver o mês todo</button>
+            </div>
             <div id="carteira-lista"></div>
             <button type="button" class="btn btn-sec btn-auto" id="btn-mais-lanc" style="display:none;margin-top:14px;">Carregar mais</button>
         </div>

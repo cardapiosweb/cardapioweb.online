@@ -976,6 +976,9 @@ function limparCarteira() {
     lancamentos = []
     lancEditando = null
     mesAtual = mesIni(hojeISO())
+    carDiaSel = ""
+    carMarcas = {}
+    carMarcasMes = ""
     $("carteira-lista").innerHTML = ""
     $("btn-mais-lanc").style.display = "none"
     $("carteira-saldo").textContent = formatarReais(0)
@@ -1013,16 +1016,18 @@ async function carregarLancamentos(reiniciar) {
     $("btn-mais-lanc").disabled = true
 
     const ini = lancamentos.length
-    const { data, error } = await sb.from("lancamentos")
-        .select("id, tipo, valor_centavos, descricao, dia")
-        .gte("dia", mes)
-        .lt("dia", somarMeses(mes, 1))
+    const sel = carDiaSel
+    let consulta = sb.from("lancamentos").select("id, tipo, valor_centavos, descricao, dia")
+    consulta = sel
+        ? consulta.eq("dia", sel)
+        : consulta.gte("dia", mes).lt("dia", somarMeses(mes, 1))
+    const { data, error } = await consulta
         .order("dia", { ascending: false })
         .order("created_at", { ascending: false })
         .range(ini, ini + LANC_POR_PAGINA - 1)
 
     $("btn-mais-lanc").disabled = false
-    if (mes !== mesAtual) return
+    if (mes !== mesAtual || sel !== carDiaSel) return
     if (error) { mostrarMsg($("carteira-msg"), "Não foi possível carregar os lançamentos.", "erro"); return }
 
     const novos = data || []
@@ -1034,9 +1039,84 @@ async function carregarLancamentos(reiniciar) {
 // Recarrega tudo junto: é o que mantém os totais sempre atuais.
 async function carregarCarteira(reiniciar) {
     mostrarMsg($("carteira-msg"), "")
+    if (carDiaSel && mesIni(carDiaSel) !== mesAtual) carDiaSel = ""
+    if (carMarcasMes !== mesAtual) carMarcas = {}
     atualizarNavMes()
-    await Promise.all([carregarSaldo(), carregarMes(), carregarLancamentos(reiniciar)])
+    atualizarFiltroCarteira()
+    renderCarteiraCalendario()
+    await Promise.all([carregarSaldo(), carregarMes(), carregarLancamentos(reiniciar), carregarMarcasCarteira()])
 }
+
+// ---------- Calendário da Carteira ----------
+let carDiaSel = "" // dia escolhido no calendário ("" = mês todo)
+let carMarcas = {} // dia -> { ent, sai }, só para os pontinhos
+let carMarcasMes = ""
+let carCalAberto = true
+let carCalToken = 0
+
+// Busca só o dia e o tipo de cada lançamento do mês (nenhum valor é somado aqui)
+async function carregarMarcasCarteira() {
+    const mes = mesAtual
+    const token = ++carCalToken
+    const { data, error } = await sb.from("lancamentos").select("dia, tipo")
+        .gte("dia", mes).lt("dia", somarMeses(mes, 1))
+    if (token !== carCalToken || mes !== mesAtual || error) return
+
+    const marcas = {}
+    ;(data || []).forEach(r => {
+        const m = marcas[r.dia] || (marcas[r.dia] = { ent: false, sai: false })
+        if (r.tipo === "entrada") m.ent = true
+        else m.sai = true
+    })
+    carMarcas = marcas
+    carMarcasMes = mes
+    renderCarteiraCalendario()
+}
+
+function renderCarteiraCalendario() {
+    $("carteira-cal").style.display = carCalAberto ? "" : "none"
+    $("carteira-cal-toggle").textContent = carCalAberto ? "Ocultar calendário" : "Mostrar calendário"
+
+    const grade = $("carteira-cal-grade")
+    grade.innerHTML = ""
+    const hoje = hojeISO()
+    const [a, m] = mesAtual.split("-").map(Number)
+    const vazios = new Date(a, m - 1, 1).getDay() // 0 = domingo
+    const total = new Date(a, m, 0).getDate()
+
+    for (let i = 0; i < vazios; i++) grade.appendChild(document.createElement("span"))
+
+    for (let d = 1; d <= total; d++) {
+        const iso = mesAtual.slice(0, 8) + String(d).padStart(2, "0")
+        const mk = carMarcas[iso]
+        const b = document.createElement("button")
+        b.type = "button"
+        b.textContent = String(d)
+        b.className = (iso === carDiaSel ? "sel " : "") + (iso === hoje ? "hoje " : "")
+            + (mk && mk.ent ? "c-ent " : "") + (mk && mk.sai ? "c-sai" : "")
+        b.setAttribute("aria-label", rotuloDia(iso))
+        b.addEventListener("click", () => selecionarDiaCarteira(iso === carDiaSel ? "" : iso))
+        grade.appendChild(b)
+    }
+}
+
+function atualizarFiltroCarteira() {
+    $("carteira-filtro").style.display = carDiaSel ? "" : "none"
+    if (carDiaSel) $("carteira-filtro-rotulo").textContent = "Dia " + formatarData(carDiaSel).slice(0, 5)
+}
+
+function selecionarDiaCarteira(iso) {
+    carDiaSel = iso
+    atualizarFiltroCarteira()
+    renderCarteiraCalendario()
+    carregarLancamentos(true)
+}
+
+$("carteira-cal-toggle").addEventListener("click", () => {
+    carCalAberto = !carCalAberto
+    renderCarteiraCalendario()
+})
+$("carteira-ver-mes").addEventListener("click", () => selecionarDiaCarteira(""))
 
 $("mes-anterior").addEventListener("click", () => {
     mesAtual = somarMeses(mesAtual, -1)
@@ -1056,7 +1136,9 @@ function renderLancamentos() {
     if (!lancamentos.length) {
         const p = document.createElement("p")
         p.className = "sub"
-        p.textContent = "Nenhum lançamento ainda. Toque em “+ Entrada” ou “− Saída”."
+        p.textContent = carDiaSel
+            ? "Nenhum lançamento neste dia."
+            : "Nenhum lançamento ainda. Toque em “+ Entrada” ou “− Saída”."
         lista.appendChild(p)
         return
     }
@@ -1097,7 +1179,7 @@ function abrirModalLanc(tipo, l) {
     $("lanc-tipo").value = tipo
     $("lanc-valor").value = l ? (Number(l.valor_centavos) / 100).toFixed(2).replace(".", ",") : ""
     $("lanc-desc").value = l ? l.descricao : ""
-    $("lanc-dia").value = l ? l.dia : hojeISO()
+    $("lanc-dia").value = l ? l.dia : (carDiaSel || hojeISO())
     $("modal-lanc").style.display = "flex"
     $("lanc-valor").focus()
 }
@@ -1147,6 +1229,7 @@ $("form-lanc").addEventListener("submit", async (e) => {
 
     fecharModalLanc()
     mesAtual = mesIni(dia)
+    if (carDiaSel) carDiaSel = dia
     await carregarCarteira(true)
 })
 
