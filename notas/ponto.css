@@ -57,3 +57,22 @@
 .cal-grade button.sel.marca::after{background:var(--acento-texto);}
 .cal-grade button.sel.folga{color:var(--acento-texto);}
 .ponto-topo .btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+/* Batidas em pares */
+.bat-par{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;margin-bottom:8px;border:1px solid var(--linha);border-radius:var(--r-md);background:var(--card);}
+.bat-chip{display:inline-flex;align-items:center;border:1.5px solid var(--linha);border-radius:12px;background:var(--bg);overflow:hidden;}
+.bat-chip.ent{border-color:var(--acento);}
+.bat-chip button{min-height:40px;border:0;background:transparent;color:var(--texto);font:inherit;cursor:pointer;transition:background .2s;}
+.bat-chip button:active{background:var(--acento-suave);}
+.bat-hora{padding:0 4px 0 12px;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;}
+.bat-x{width:32px;color:var(--suave);font-size:18px;line-height:1;}
+.bat-seta{flex:none;width:18px;height:18px;fill:none;stroke:var(--suave);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.bat-dur{margin-left:auto;font-size:13px;font-weight:600;color:var(--suave);font-variant-numeric:tabular-nums;}
+.bat-vivo{display:inline-flex;align-items:center;gap:6px;color:var(--acento);}
+.bat-vivo::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulsa 1.6s ease-in-out infinite;}
+.bat-falta{color:var(--erro);}
+@keyframes pulsa{0%,100%{box-shadow:0 0 0 0 var(--anel)}50%{box-shadow:0 0 0 6px transparent}}
+
+/* Botão de bater ponto: verde na entrada, escuro na saída */
+.ponto-bater{transition:background .3s,color .3s,transform .12s var(--ease);}
+.ponto-bater.saindo{background:var(--texto);color:var(--bg);}
+.ponto-acoes{margin:0 0 12px;}

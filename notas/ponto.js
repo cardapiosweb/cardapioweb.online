@@ -189,6 +189,7 @@ async function carregarPonto() {
     const alvo = pontoAlvo(pontoBatidas)
     $("ponto-bater").textContent = "Bater ponto · " + (alvo.n % 2 === 0 ? "Entrada" : "Saída")
         + (alvo.seguinte ? " (turno de ontem)" : "")
+    $("ponto-bater").classList.toggle("saindo", alvo.n % 2 === 1)
 
     // dia escolhido
     $("ponto-dia-rotulo").textContent = rotuloDia(pontoDia)
@@ -221,37 +222,65 @@ function renderPontoBatidas() {
         return
     }
 
-    doDia.forEach((b, i) => {
-        const item = document.createElement("div")
-        item.className = "lanc-item"
+    const SETA = '<svg class="bat-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
 
-        const topo = document.createElement("div")
-        topo.className = "lanc-topo"
-        const rot = document.createElement("strong")
-        rot.textContent = (i % 2 === 0 ? "Entrada" : "Saída")
-        topo.appendChild(rot)
-        const h = document.createElement("span")
-        h.className = "lanc-valor"
-        h.textContent = b.hora.slice(0, 5)
-        topo.appendChild(h)
-        item.appendChild(topo)
+    const chip = (b, tipo) => {
+        const hora = b.hora.slice(0, 5)
+        const c = document.createElement("span")
+        c.className = "bat-chip " + tipo
 
-        if (b.dia_seguinte) {
-            const m = document.createElement("p")
-            m.className = "meta"
-            m.textContent = "Depois da meia-noite (dia seguinte)"
-            item.appendChild(m)
-        }
+        const h = document.createElement("button")
+        h.type = "button"
+        h.className = "bat-hora"
+        h.textContent = hora + (b.dia_seguinte ? " +1" : "")
+        h.setAttribute("aria-label", (tipo === "ent" ? "Editar entrada das " : "Editar saída das ") + hora)
+        h.addEventListener("click", () => abrirModalBatida(b))
+        c.appendChild(h)
 
-        item.appendChild(criarBotao("Editar", () => abrirModalBatida(b)))
-        item.appendChild(criarBotao("Apagar", async () => {
+        const x = document.createElement("button")
+        x.type = "button"
+        x.className = "bat-x"
+        x.textContent = "×"
+        x.setAttribute("aria-label", "Apagar a batida das " + hora)
+        x.addEventListener("click", async () => {
             if (!confirm("Apagar esta batida?")) return
             const { error } = await sb.from("ponto_batidas").delete().eq("id", b.id)
             if (error) { mostrarMsg($("ponto-msg"), "Não foi possível apagar a batida.", "erro"); return }
             await carregarPonto()
-        }))
-        lista.appendChild(item)
-    })
+        })
+        c.appendChild(x)
+        return c
+    }
+
+    for (let i = 0; i < doDia.length; i += 2) {
+        const ent = doDia[i]
+        const sai = doDia[i + 1]
+
+        const par = document.createElement("div")
+        par.className = "bat-par"
+        par.appendChild(chip(ent, "ent"))
+
+        const seta = document.createElement("span")
+        seta.innerHTML = SETA
+        par.appendChild(seta.firstChild)
+
+        const info = document.createElement("span")
+        info.className = "bat-dur"
+        if (sai) {
+            par.appendChild(chip(sai, "sai"))
+            // só visual: o total do dia continua vindo do banco
+            const min = Math.round((pontoTs(sai) - pontoTs(ent)) / 60000)
+            info.textContent = min >= 0 ? pontoHora(min) : "conferir"
+        } else if (pontoDia === hojeISO()) {
+            info.classList.add("bat-vivo")
+            info.textContent = "em andamento"
+        } else {
+            info.classList.add("bat-falta")
+            info.textContent = "saída faltando"
+        }
+        par.appendChild(info)
+        lista.appendChild(par)
+    }
 }
 
 function renderPontoOcorrencias(lista) {
