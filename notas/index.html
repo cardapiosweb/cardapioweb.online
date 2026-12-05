@@ -590,6 +590,7 @@
 
             <div class="ponto-topo">
                 <select id="ponto-emprego" aria-label="Emprego"></select>
+                <button type="button" class="btn btn-sec btn-auto" id="ponto-editar-emprego" aria-label="Opções do emprego" style="width:48px;padding:0;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
                 <button type="button" class="btn btn-sec btn-auto" id="ponto-novo-emprego">+ Emprego</button>
             </div>
             <p class="msg" id="ponto-msg" role="status"></p>
@@ -626,7 +627,7 @@
                     <div id="ponto-ocorrencias"></div>
 
                     <div class="carteira-botoes">
-                        <button type="button" class="btn btn-sec" id="ponto-nova-batida">+ Batida manual</button>
+                        <button type="button" class="btn btn-sec" id="ponto-nova-batida">+ Lançar batidas</button>
                         <button type="button" class="btn btn-sec" id="ponto-nova-ocorrencia">+ Ocorrência</button>
                     </div>
                 </div>
@@ -662,12 +663,6 @@
                         <p class="saldo-rotulo">Horas extras deste ciclo</p>
                         <div id="ponto-dinheiro-corpo"></div>
                     </div>
-
-                    <button type="button" class="btn btn-sec" id="ponto-config-salario">Informar salário</button>
-
-                    <h2 class="ponto-sub">Emprego</h2>
-                    <button type="button" class="btn btn-sec" id="ponto-editar-jornada" style="margin-bottom:8px;">Editar jornada</button>
-                    <button type="button" class="btn-sair" id="ponto-apagar-emprego">Apagar emprego</button>
                 </div>
 
                 <!-- Aba Extrato -->
@@ -1059,6 +1054,43 @@
                 <div class="modal-acoes">
                     <button type="button" class="btn btn-sec" id="jor-cancelar">Cancelar</button>
                     <button type="submit" class="btn" id="jor-salvar">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: opções do emprego -->
+    <div class="modal" id="modal-emprego-opcoes" style="display:none;">
+        <div class="modal-box">
+            <h2 id="emprego-opcoes-titulo">Emprego</h2>
+            <button type="button" class="btn btn-sec" id="ponto-config-salario" style="margin-bottom:8px;">Informar salário</button>
+            <button type="button" class="btn btn-sec" id="ponto-editar-jornada" style="margin-bottom:8px;">Editar jornada</button>
+            <button type="button" class="btn btn-sec" id="ponto-apagar-emprego" style="color:var(--erro);margin-bottom:14px;">Apagar emprego</button>
+            <div class="modal-acoes">
+                <button type="button" class="btn btn-sec" id="emprego-opcoes-fechar">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: lançar batidas de um dia -->
+    <div class="modal" id="modal-lote" style="display:none;">
+        <div class="modal-box">
+            <h2>Lançar batidas</h2>
+            <form id="form-lote" novalidate>
+                <label for="lote-dia">Dia do turno</label>
+                <input type="date" id="lote-dia" />
+                <p class="sub" id="lote-existentes" style="margin:-6px 0 12px;"></p>
+
+                <div class="ponto-cargas" id="lote-campos"></div>
+                <button type="button" class="btn btn-sec" id="lote-mais-par" style="margin-bottom:12px;">+ Mais um par</button>
+                <p class="sub">Preencha só o que houve. Se um horário for menor que o anterior (saída às 02:00 depois de entrar às 22:00), conta como depois da meia-noite.</p>
+
+                <label class="check"><input type="checkbox" id="lote-continuar" /> Depois de salvar, ir para o dia seguinte</label>
+
+                <p class="msg" id="lote-msg" role="status"></p>
+                <div class="modal-acoes">
+                    <button type="button" class="btn btn-sec" id="lote-cancelar">Cancelar</button>
+                    <button type="submit" class="btn" id="lote-salvar">Salvar</button>
                 </div>
             </form>
         </div>

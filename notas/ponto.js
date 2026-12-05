@@ -118,6 +118,7 @@ function renderPontoEmpregos() {
     })
     if (pontoEmpregoId) sel.value = pontoEmpregoId
     sel.style.display = pontoEmpregos.length ? "" : "none"
+    $("ponto-editar-emprego").style.display = pontoEmpregos.length ? "" : "none"
     pontoPreencherCiclos()
 }
 
@@ -437,6 +438,7 @@ function pontoFab() {
 
 // ---------- Modal: batida manual ----------
 function abrirModalBatida(b) {
+    if (!b) { abrirModalLote(); return } // batida nova: lança várias de uma vez
     pontoBatidaEditando = b ? b.id : null
     $("form-batida").reset()
     mostrarMsg($("batida-msg"), "")
@@ -970,7 +972,7 @@ function renderPontoDinheiro(emp, resumo) {
 
     if (!emp.salario_centavos) {
         const p = document.createElement("span")
-        p.textContent = "Informe o salário para ver quanto vale cada hora e as horas extras."
+        p.textContent = "Informe o salário no lápis ao lado do emprego (no topo) para ver quanto vale cada hora e as horas extras."
         p.style.gridColumn = "1 / -1"
         tabela.appendChild(p)
         $("ponto-extras-box").style.display = "none"
@@ -1200,4 +1202,172 @@ $("form-jornada").addEventListener("submit", async (e) => {
     fecharModalJornada()
     await carregarPonto()
     mostrarMsg($("ponto-msg"), "Jornada atualizada.", "ok")
+})
+
+
+// ============================================================
+// OPÇÕES DO EMPREGO (lápis ao lado do nome)
+// ============================================================
+function abrirOpcoesEmprego() {
+    const emp = pontoEmpregos.find(e => e.id === pontoEmpregoId)
+    if (!emp) return
+    $("emprego-opcoes-titulo").textContent = emp.nome
+    $("modal-emprego-opcoes").style.display = "flex"
+}
+
+function fecharOpcoesEmprego() {
+    $("modal-emprego-opcoes").style.display = "none"
+}
+
+$("ponto-editar-emprego").addEventListener("click", abrirOpcoesEmprego)
+$("emprego-opcoes-fechar").addEventListener("click", fecharOpcoesEmprego)
+$("modal-emprego-opcoes").addEventListener("click", (e) => {
+    if (e.target === $("modal-emprego-opcoes")) fecharOpcoesEmprego()
+})
+// cada opção abre a sua própria janela, então o menu fecha ao tocar
+;["ponto-config-salario", "ponto-editar-jornada", "ponto-apagar-emprego"].forEach(id => {
+    $(id).addEventListener("click", fecharOpcoesEmprego)
+})
+
+// ============================================================
+// LANÇAR BATIDAS DE UM DIA (várias de uma vez)
+// ============================================================
+const LOTE_MAX = 20
+let loteExistentes = [] // batidas que o dia escolhido já tem
+let loteToken = 0
+
+// Entrada/Saída conforme a posição, contando as batidas que o dia já tem
+function loteRotulos() {
+    const campos = $("lote-campos").children
+    for (let i = 0; i < campos.length; i++) {
+        const pos = loteExistentes.length + i
+        campos[i].querySelector("label").textContent = (pos % 2 === 0 ? "Entrada " : "Saída ") + (Math.floor(pos / 2) + 1)
+    }
+}
+
+function loteAdicionarCampo() {
+    const box = $("lote-campos")
+    if (box.children.length >= LOTE_MAX) return
+    const i = box.children.length
+    const wrap = document.createElement("div")
+    const lab = document.createElement("label")
+    lab.htmlFor = "lote-h-" + i
+    const inp = document.createElement("input")
+    inp.type = "time"
+    inp.id = "lote-h-" + i
+    wrap.appendChild(lab)
+    wrap.appendChild(inp)
+    box.appendChild(wrap)
+}
+
+function loteLimparCampos() {
+    $("lote-campos").innerHTML = ""
+    for (let i = 0; i < 4; i++) loteAdicionarCampo()
+    loteRotulos()
+}
+
+async function loteCarregarExistentes() {
+    const dia = $("lote-dia").value
+    const token = ++loteToken
+    loteExistentes = []
+    $("lote-existentes").textContent = ""
+    loteRotulos()
+    if (!dia || !pontoEmpregoId) return
+
+    const { data, error } = await sb.from("ponto_batidas").select("hora, dia_seguinte")
+        .eq("emprego_id", pontoEmpregoId).eq("dia", dia)
+        .order("dia_seguinte").order("hora")
+    if (token !== loteToken || error) return
+
+    loteExistentes = data || []
+    $("lote-existentes").textContent = loteExistentes.length
+        ? "Já registradas neste dia: " + loteExistentes.map(b => b.hora.slice(0, 5) + (b.dia_seguinte ? " +1" : "")).join(" · ")
+        : "Nenhuma batida registrada neste dia."
+    loteRotulos()
+}
+
+function abrirModalLote() {
+    if (!pontoEmpregoId) return
+    $("form-lote").reset()
+    mostrarMsg($("lote-msg"), "")
+    $("lote-dia").value = pontoDia
+    loteLimparCampos()
+    $("modal-lote").style.display = "flex"
+    loteCarregarExistentes()
+    $("lote-h-0").focus()
+}
+
+function fecharModalLote() {
+    $("modal-lote").style.display = "none"
+}
+
+$("lote-dia").addEventListener("change", loteCarregarExistentes)
+$("lote-mais-par").addEventListener("click", () => {
+    loteAdicionarCampo()
+    loteAdicionarCampo()
+    loteRotulos()
+})
+$("lote-cancelar").addEventListener("click", fecharModalLote)
+$("modal-lote").addEventListener("click", (e) => {
+    if (e.target === $("modal-lote")) fecharModalLote()
+})
+
+$("form-lote").addEventListener("submit", async (e) => {
+    e.preventDefault()
+    const msg = $("lote-msg")
+    const botao = $("lote-salvar")
+    const dia = $("lote-dia").value
+
+    if (!dia) { mostrarMsg(msg, "Escolha o dia do turno.", "erro"); return }
+    if (!pontoEmpregoId) return
+
+    const horas = [...$("lote-campos").querySelectorAll("input")].map(i => i.value)
+    let vazio = false
+    for (const h of horas) {
+        if (!h) vazio = true
+        else if (vazio) { mostrarMsg(msg, "Preencha os horários em ordem, sem pular campos.", "erro"); return }
+    }
+    const preenchidas = horas.filter(Boolean)
+    if (!preenchidas.length) { mostrarMsg(msg, "Informe pelo menos um horário.", "erro"); return }
+
+    // horário menor que o anterior = passou da meia-noite (vale também para o que o dia já tinha)
+    const ultimo = loteExistentes[loteExistentes.length - 1]
+    let anterior = ultimo ? ultimo.hora.slice(0, 5) : ""
+    let seguinte = ultimo ? !!ultimo.dia_seguinte : false
+    const linhas = preenchidas.map(h => {
+        if (anterior && h < anterior) seguinte = true
+        anterior = h
+        return { emprego_id: pontoEmpregoId, dia, hora: h, dia_seguinte: seguinte }
+    })
+
+    botao.disabled = true
+    const { error } = await sb.from("ponto_batidas").insert(linhas)
+    botao.disabled = false
+
+    if (error) {
+        let texto = "Não foi possível salvar as batidas."
+        if (error.message && error.message.includes("Limite")) texto = error.message
+        else if (error.code === "23505") texto = "Alguma dessas batidas já existe neste dia."
+        mostrarMsg(msg, texto, "erro")
+        return
+    }
+
+    pontoDia = dia
+    const total = linhas.length
+    const feito = total + (total === 1 ? " batida registrada" : " batidas registradas")
+
+    if ($("lote-continuar").checked && dia < hojeISO()) {
+        const prox = somarDias(dia, 1)
+        $("lote-dia").value = prox
+        loteLimparCampos()
+        loteCarregarExistentes()
+        mostrarMsg(msg, feito + " em " + formatarData(dia).slice(0, 5) + ". Agora o dia " + formatarData(prox).slice(0, 5) + ".", "ok")
+        $("lote-h-0").focus()
+        carregarPonto()
+        return
+    }
+
+    fecharModalLote()
+    await carregarPonto()
+    mostrarMsg($("ponto-msg"), feito + ".", "ok")
 })
