@@ -291,8 +291,10 @@ function renderPontoOcorrencias(lista) {
         item.className = "lanc-item"
 
         const rot = document.createElement("strong")
-        rot.textContent = (PONTO_TIPOS[o.tipo] || o.tipo)
-            + (o.tipo === "hora_extra_paga" ? " · " + (o.adicional_pct == null ? "adicional automático" : o.adicional_pct + "%") : "")
+        rot.className = "oc-rot"
+        if (typeof uiIconeOcorrencia === "function") rot.appendChild(uiIconeOcorrencia(o.tipo))
+        rot.appendChild(document.createTextNode((PONTO_TIPOS[o.tipo] || o.tipo)
+            + (o.tipo === "hora_extra_paga" ? " · " + (o.adicional_pct == null ? "adicional automático" : o.adicional_pct + "%") : "")))
         item.appendChild(rot)
 
         if (o.observacao) {
@@ -451,6 +453,7 @@ $("ponto-bater").addEventListener("click", async () => {
     pontoDia = hojeISO()
     await carregarPonto()
     mostrarMsg($("ponto-msg"), "Batida registrada às " + hora + ".", "ok")
+    if (typeof uiBateu === "function") uiBateu()
 })
 
 $("ponto-nova-batida").addEventListener("click", () => abrirModalBatida(null))

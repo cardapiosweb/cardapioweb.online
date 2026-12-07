@@ -1,0 +1,70 @@
+/* ============================================================
+   UI: fonte, hierarquia dos números, toast, esqueleto, estados
+   vazios, indicadores deslizantes e transições
+   ============================================================ */
+
+/* ---------- Fonte ---------- */
+body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-feature-settings:"cv11";letter-spacing:-.003em;}
+h1{font-size:26px;font-weight:800;letter-spacing:-.025em;}
+h2,h3{font-weight:700;letter-spacing:-.015em;}
+label{font-weight:600;}
+.btn,.btn-sair{font-weight:600;}
+
+/* ---------- Hierarquia dos números ---------- */
+.saldo-valor{font-size:34px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;}
+.saldo-rotulo{font-size:13px;font-weight:600;}
+.kpi small{margin-bottom:2px;font-size:12px;font-weight:600;}
+.kpi strong{font-size:19px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
+.lanc-valor,.bat-hora,.bat-dur{font-variant-numeric:tabular-nums;}
+
+/* ---------- Toast ---------- */
+#toasts{position:fixed;left:0;right:0;bottom:calc(var(--nav-h) + var(--seguro-baixo) + 18px);z-index:95;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 16px;pointer-events:none;}
+.toast{display:flex;align-items:center;gap:10px;max-width:min(420px,100%);padding:12px 16px;border-radius:14px;background:var(--texto);color:var(--bg);font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25);animation:toast-in .3s var(--ease);}
+.toast.erro{background:var(--card);color:var(--texto);border:1.5px solid var(--erro);}
+.toast.erro svg{color:var(--erro);}
+.toast.sai-t{animation:toast-out .25s ease-in forwards;}
+.toast svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
+@keyframes toast-in{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes toast-out{to{opacity:0;transform:translateY(8px) scale(.97)}}
+
+/* ---------- Esqueleto de carregamento ---------- */
+.esq{margin-bottom:10px;border-radius:var(--r-md);background:linear-gradient(90deg,var(--linha) 25%,var(--bg) 50%,var(--linha) 75%);background-size:200% 100%;animation:brilho 1.2s linear infinite;}
+@keyframes brilho{to{background-position:-200% 0}}
+
+/* ---------- Estados vazios ---------- */
+.estado-vazio{display:flex;flex-direction:column;align-items:center;gap:10px;margin:0;padding:28px 12px;text-align:center;}
+.ev-ico{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--acento-suave);color:var(--acento);}
+.ev-ico svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+
+/* ---------- Indicadores deslizantes ---------- */
+.nav-app button{position:relative;z-index:1;}
+.nav-app button.ativa .ic{background:transparent;}
+.ind-nav{position:absolute;left:0;top:0;z-index:0;opacity:0;border-radius:99px;background:var(--acento-suave);pointer-events:none;transition:transform .35s var(--ease),width .35s var(--ease),opacity .2s;}
+.ponto-abas{position:relative;}
+.ponto-abas button{position:relative;z-index:1;}
+.ponto-abas button.ativa{background:transparent;box-shadow:none;}
+.ind-aba{position:absolute;left:0;top:0;z-index:0;opacity:0;border-radius:9px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12);pointer-events:none;transition:transform .35s var(--ease),width .35s var(--ease),opacity .2s;}
+
+/* ---------- Transição entre abas ---------- */
+.painel.entra-dir,.entra-dir{animation:ent-dir .3s var(--ease);}
+.painel.entra-esq,.entra-esq{animation:ent-esq .3s var(--ease);}
+@keyframes ent-dir{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+@keyframes ent-esq{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+
+/* ---------- Saída de itens apagados ---------- */
+.item-sai{height:0 !important;margin-top:0 !important;margin-bottom:0 !important;padding-top:0 !important;padding-bottom:0 !important;border-width:0 !important;opacity:0;overflow:hidden;animation:none !important;pointer-events:none;transition:height .28s var(--ease),margin .28s var(--ease),padding .28s var(--ease),opacity .2s,border-width .28s;}
+.item-sai-leve{opacity:0;transform:scale(.85);animation:none !important;pointer-events:none;transition:opacity .2s,transform .2s;}
+
+/* ---------- Ícones das ocorrências ---------- */
+.oc-rot{display:flex;align-items:center;gap:10px;}
+.oc-ico{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;}
+.oc-ico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.oc-abono,.oc-hora_extra_paga{background:var(--n-verde);color:var(--n-texto);}
+.oc-atestado{background:var(--n-rosa);color:var(--n-texto);}
+.oc-folga{background:var(--n-azul);color:var(--n-texto);}
+.oc-feriado{background:var(--n-amarelo);color:var(--n-texto);}
+
+/* ---------- Confirmação ao bater o ponto ---------- */
+.ponto-bater.bateu{animation:bateu .6s var(--ease);}
+.ponto-bater.bateu::before{content:"✓";margin-right:8px;}
+@keyframes bateu{0%{transform:scale(1)}35%{transform:scale(1.04);box-shadow:0 0 0 8px var(--anel)}100%{transform:scale(1);box-shadow:0 0 0 0 transparent}}
