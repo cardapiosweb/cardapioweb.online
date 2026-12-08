@@ -68,3 +68,12 @@ label{font-weight:600;}
 .ponto-bater.bateu{animation:bateu .6s var(--ease);}
 .ponto-bater.bateu::before{content:"✓";margin-right:8px;}
 @keyframes bateu{0%{transform:scale(1)}35%{transform:scale(1.04);box-shadow:0 0 0 8px var(--anel)}100%{transform:scale(1);box-shadow:0 0 0 0 transparent}}
+/* ---------- Toast com botão (Desfazer, Atualizar) ---------- */
+.toast.com-acao{pointer-events:auto;}
+.toast button{margin-left:6px;min-height:32px;padding:0 12px;border:0;border-radius:10px;background:var(--acento);color:var(--acento-texto);font:inherit;font-size:13px;font-weight:700;cursor:pointer;}
+.toast button:active{transform:scale(.95);}
+
+/* ---------- Feriados ---------- */
+.feriado-item{align-items:flex-start;margin-bottom:10px;font-size:14px;}
+.feriado-item input{flex:none;margin-top:2px;}
+.feriado-item input:disabled + span{opacity:.55;}

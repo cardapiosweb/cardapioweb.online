@@ -99,6 +99,7 @@ function limparPonto() {
     pontoCicloDados = null
     pontoCicloSel = ""
     pontoLimpezaFeita.clear()
+    pontoCicloOffset = 0
     $("ponto-folha").innerHTML = ""
     $("ponto-extrato-ciclo").innerHTML = ""
     $("ponto-dinheiro-corpo").innerHTML = ""
@@ -177,13 +178,15 @@ async function carregarPonto() {
     const linhas = rd.data || []
     const tot = (rt.data && rt.data[0]) || { previsto_min: 0, trabalhado_min: 0, saldo_banco_min: 0 }
 
-    // ciclo
-    $("ponto-ciclo-rotulo").textContent = "Ciclo de " + formatarData(per.ini).slice(0, 5)
-        + " a " + formatarData(per.fim).slice(0, 5) + " (contado até hoje)"
-    $("ponto-c-previsto").textContent = pontoHora(tot.previsto_min)
-    $("ponto-c-trab").textContent = pontoHora(tot.trabalhado_min)
-    $("ponto-c-saldo").textContent = pontoHora(tot.saldo_banco_min, true)
-    pontoMarcarSaldo($("ponto-c-saldo"), tot.saldo_banco_min)
+    // ciclo (os anteriores vêm de pontoCarregarCicloAntigo)
+    if (pontoCicloOffset === 0) {
+        $("ponto-ciclo-rotulo").textContent = "Ciclo de " + formatarData(per.ini).slice(0, 5)
+            + " a " + formatarData(per.fim).slice(0, 5) + " (contado até hoje)"
+        $("ponto-c-previsto").textContent = pontoHora(tot.previsto_min)
+        $("ponto-c-trab").textContent = pontoHora(tot.trabalhado_min)
+        $("ponto-c-saldo").textContent = pontoHora(tot.saldo_banco_min, true)
+        pontoMarcarSaldo($("ponto-c-saldo"), tot.saldo_banco_min)
+    }
 
     // botão de bater
     const alvo = pontoAlvo(pontoBatidas)
@@ -205,8 +208,10 @@ async function carregarPonto() {
 
     renderPontoBatidas()
     renderPontoOcorrencias(ro.data || [])
-    renderPontoDias(linhas, rv.data || [], per)
+    if (pontoCicloOffset === 0) renderPontoDias(linhas, rv.data || [], per)
     renderPontoDinheiro(emp, rr.data || [])
+    pontoAtualizarNavCiclo(emp)
+    if (pontoCicloOffset !== 0) pontoCarregarCicloAntigo()
 }
 
 function renderPontoBatidas() {
@@ -243,10 +248,12 @@ function renderPontoBatidas() {
         x.textContent = "×"
         x.setAttribute("aria-label", "Apagar a batida das " + hora)
         x.addEventListener("click", async () => {
-            if (!confirm("Apagar esta batida?")) return
             const { error } = await sb.from("ponto_batidas").delete().eq("id", b.id)
             if (error) { mostrarMsg($("ponto-msg"), "Não foi possível apagar a batida.", "erro"); return }
             await carregarPonto()
+            uiDesfazer("Batida apagada", "ponto_batidas",
+                { emprego_id: pontoEmpregoId, dia: b.dia, hora: b.hora, dia_seguinte: b.dia_seguinte },
+                carregarPonto)
         })
         c.appendChild(x)
         return c
@@ -305,10 +312,13 @@ function renderPontoOcorrencias(lista) {
         }
 
         item.appendChild(criarBotao("Apagar", async () => {
-            if (!confirm("Apagar esta ocorrência?")) return
+            const diaOc = pontoDia
             const { error } = await sb.from("ponto_ocorrencias").delete().eq("id", o.id)
             if (error) { mostrarMsg($("ponto-msg"), "Não foi possível apagar a ocorrência.", "erro"); return }
             await carregarPonto()
+            uiDesfazer("Ocorrência apagada", "ponto_ocorrencias",
+                { emprego_id: pontoEmpregoId, dia: diaOc, tipo: o.tipo, observacao: o.observacao, adicional_pct: o.adicional_pct },
+                carregarPonto)
         }))
         box.appendChild(item)
     })
@@ -323,7 +333,7 @@ function renderPontoDias(linhas, valores, per) {
 
     const hoje = hojeISO()
     if (!pontoCicloSel || pontoCicloSel < per.ini || pontoCicloSel > per.fim || pontoCicloSel > hoje) {
-        pontoCicloSel = pontoDia
+        pontoCicloSel = (pontoDia >= per.ini && pontoDia <= per.fim) ? pontoDia : (per.fim > hoje ? hoje : per.fim)
     }
     renderPontoCalendario()
 }
@@ -410,11 +420,13 @@ function renderPontoDetalheCiclo() {
     m.textContent = partes.join(" · ")
     item.appendChild(m)
 
-    item.appendChild(criarBotao("Abrir este dia", () => {
-        pontoDia = dia
-        pontoMostrarAba("dia")
-        carregarPonto()
-    }))
+    if (pontoCicloOffset === 0) {
+        item.appendChild(criarBotao("Abrir este dia", () => {
+            pontoDia = dia
+            pontoMostrarAba("dia")
+            carregarPonto()
+        }))
+    }
     box.appendChild(item)
 }
 
@@ -422,6 +434,8 @@ function renderPontoDetalheCiclo() {
 $("ponto-emprego").addEventListener("change", () => {
     pontoEmpregoId = $("ponto-emprego").value
     pontoDia = hojeISO()
+    pontoCicloOffset = 0
+    pontoCicloSel = ""
     carregarPonto()
 })
 
@@ -1410,4 +1424,226 @@ $("form-lote").addEventListener("submit", async (e) => {
     fecharModalLote()
     await carregarPonto()
     mostrarMsg($("ponto-msg"), feito + ".", "ok")
+})
+
+// ============================================================
+// CICLOS ANTERIORES (setas na aba Ciclo)
+// ============================================================
+let pontoCicloOffset = 0 // 0 = ciclo atual; -1 e -2 = os dois completos anteriores
+let pontoCicloToken = 0
+
+function pontoPeriodoDe(emp, deslocamento) {
+    let per = pontoPeriodo(emp.fechamento_dia, hojeISO())
+    for (let i = 0; i < -deslocamento; i++) per = pontoPeriodo(emp.fechamento_dia, somarDias(per.ini, -1))
+    return per
+}
+
+function pontoAtualizarNavCiclo(emp) {
+    if (!emp) return
+    const per = pontoPeriodoDe(emp, pontoCicloOffset)
+    $("ponto-ciclo-titulo").textContent = formatarData(per.ini).slice(0, 5) + " a " + formatarData(per.fim).slice(0, 5)
+        + (pontoCicloOffset === 0 ? " · atual" : "")
+    $("ponto-ciclo-ant").disabled = pontoCicloOffset <= -2
+    $("ponto-ciclo-prox").disabled = pontoCicloOffset >= 0
+}
+
+async function pontoCarregarCicloAntigo() {
+    const emp = pontoEmpregos.find(e => e.id === pontoEmpregoId)
+    if (!emp || pontoCicloOffset === 0) return
+    const token = ++pontoCicloToken
+    const deslocamento = pontoCicloOffset
+    const per = pontoPeriodoDe(emp, deslocamento)
+    $("ponto-ciclo-rotulo").textContent = "Carregando…"
+
+    const args = { p_emprego: emp.id, p_inicio: per.ini, p_fim: per.fim }
+    const [rd, rt, rv] = await Promise.all([
+        sb.rpc("ponto_dias", args),
+        sb.rpc("ponto_total", args),
+        sb.rpc("ponto_valores", args)
+    ])
+    if (token !== pontoCicloToken || deslocamento !== pontoCicloOffset) return
+    if (rd.error || rt.error || rv.error) {
+        mostrarMsg($("ponto-msg"), "Não foi possível carregar este ciclo.", "erro")
+        return
+    }
+
+    const tot = (rt.data && rt.data[0]) || { previsto_min: 0, trabalhado_min: 0, saldo_banco_min: 0 }
+    $("ponto-ciclo-rotulo").textContent = "Ciclo fechado · " + formatarData(per.ini) + " a " + formatarData(per.fim)
+        + " (somente leitura)"
+    $("ponto-c-previsto").textContent = pontoHora(tot.previsto_min)
+    $("ponto-c-trab").textContent = pontoHora(tot.trabalhado_min)
+    $("ponto-c-saldo").textContent = pontoHora(tot.saldo_banco_min, true)
+    pontoMarcarSaldo($("ponto-c-saldo"), tot.saldo_banco_min)
+
+    pontoCicloSel = ""
+    renderPontoDias(rd.data || [], rv.data || [], per)
+}
+
+function pontoIrCiclo(delta) {
+    const emp = pontoEmpregos.find(e => e.id === pontoEmpregoId)
+    const novo = pontoCicloOffset + delta
+    if (!emp || novo > 0 || novo < -2) return
+    pontoCicloOffset = novo
+    pontoCicloSel = ""
+    pontoAtualizarNavCiclo(emp)
+    if (novo === 0) carregarPonto()
+    else pontoCarregarCicloAntigo()
+}
+
+$("ponto-ciclo-ant").addEventListener("click", () => pontoIrCiclo(-1))
+$("ponto-ciclo-prox").addEventListener("click", () => pontoIrCiclo(1))
+
+// ============================================================
+// FERIADOS DO ANO
+// ============================================================
+let feriadosToken = 0
+
+// Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher), em "AAAA-MM-DD"
+function pontoPascoa(ano) {
+    const a = ano % 19
+    const b = Math.floor(ano / 100)
+    const c = ano % 100
+    const d = Math.floor(b / 4)
+    const e = b % 4
+    const f = Math.floor((b + 8) / 25)
+    const g = Math.floor((b - f + 1) / 3)
+    const h = (19 * a + b - d - g + 15) % 30
+    const i = Math.floor(c / 4)
+    const k = c % 4
+    const l = (32 + 2 * e + 2 * i - h - k) % 7
+    const m = Math.floor((a + 11 * h + 22 * l) / 451)
+    const mes = Math.floor((h + l - 7 * m + 114) / 31)
+    const dia = ((h + l - 7 * m + 114) % 31) + 1
+    return ano + "-" + pad2(mes) + "-" + pad2(dia)
+}
+
+// Feriados nacionais. Carnaval e Corpus Christi são ponto facultativo: começam desmarcados.
+function pontoFeriadosDoAno(ano) {
+    const p = pontoPascoa(ano)
+    return [
+        { dia: ano + "-01-01", nome: "Confraternização Universal", padrao: true },
+        { dia: somarDias(p, -48), nome: "Carnaval (segunda)", padrao: false, facultativo: true },
+        { dia: somarDias(p, -47), nome: "Carnaval (terça)", padrao: false, facultativo: true },
+        { dia: somarDias(p, -2), nome: "Sexta-feira Santa", padrao: true },
+        { dia: ano + "-04-21", nome: "Tiradentes", padrao: true },
+        { dia: ano + "-05-01", nome: "Dia do Trabalho", padrao: true },
+        { dia: somarDias(p, 60), nome: "Corpus Christi", padrao: false, facultativo: true },
+        { dia: ano + "-09-07", nome: "Independência do Brasil", padrao: true },
+        { dia: ano + "-10-12", nome: "Nossa Senhora Aparecida", padrao: true },
+        { dia: ano + "-11-02", nome: "Finados", padrao: true },
+        { dia: ano + "-11-15", nome: "Proclamação da República", padrao: true },
+        { dia: ano + "-11-20", nome: "Consciência Negra", padrao: true },
+        { dia: ano + "-12-25", nome: "Natal", padrao: true }
+    ].sort((x, y) => (x.dia < y.dia ? -1 : 1))
+}
+
+// Datas antes deste corte são apagadas pela limpeza do histórico (ciclo atual - 2 meses)
+function pontoCorteHistorico(emp) {
+    const per = pontoPeriodo(emp.fechamento_dia, hojeISO())
+    const [a, m, d] = per.ini.split("-").map(Number)
+    const x = new Date(a, m - 3, d)
+    return x.getFullYear() + "-" + pad2(x.getMonth() + 1) + "-" + pad2(x.getDate())
+}
+
+async function pontoRenderFeriados() {
+    const emp = pontoEmpregos.find(e => e.id === pontoEmpregoId)
+    if (!emp) return
+    const ano = parseInt($("feriados-ano").value, 10)
+    const token = ++feriadosToken
+    const box = $("feriados-lista")
+    box.innerHTML = ""
+    mostrarMsg($("feriados-msg"), "")
+
+    const { data, error } = await sb.from("ponto_ocorrencias").select("dia")
+        .eq("emprego_id", emp.id).eq("tipo", "feriado")
+        .gte("dia", ano + "-01-01").lte("dia", ano + "-12-31")
+    if (token !== feriadosToken) return
+    if (error) { mostrarMsg($("feriados-msg"), "Não foi possível ler os feriados já registrados.", "erro"); return }
+
+    const jaTem = new Set((data || []).map(r => r.dia))
+    const corte = pontoCorteHistorico(emp)
+
+    pontoFeriadosDoAno(ano).forEach(h => {
+        const rotulo = document.createElement("label")
+        rotulo.className = "check feriado-item"
+
+        const cb = document.createElement("input")
+        cb.type = "checkbox"
+        cb.dataset.dia = h.dia
+        cb.dataset.nome = h.nome
+
+        let aviso = ""
+        if (jaTem.has(h.dia)) { cb.disabled = true; cb.checked = true; aviso = "já registrado" }
+        else if (h.dia < corte) { cb.disabled = true; aviso = "fora do histórico guardado" }
+        else cb.checked = h.padrao
+        rotulo.appendChild(cb)
+
+        const texto = document.createElement("span")
+        texto.textContent = pontoRotuloCurto(h.dia) + " · " + h.nome
+            + (h.facultativo ? " (facultativo)" : "") + (aviso ? " — " + aviso : "")
+        rotulo.appendChild(texto)
+        box.appendChild(rotulo)
+    })
+}
+
+function abrirModalFeriados() {
+    const sel = $("feriados-ano")
+    const ano = new Date().getFullYear()
+    sel.innerHTML = ""
+    ;[ano, ano + 1].forEach(a => {
+        const op = document.createElement("option")
+        op.value = String(a)
+        op.textContent = String(a)
+        sel.appendChild(op)
+    })
+    $("modal-feriados").style.display = "flex"
+    pontoRenderFeriados()
+}
+
+function fecharModalFeriados() {
+    $("modal-feriados").style.display = "none"
+}
+
+// Tenta inserir tudo de uma vez; se algum já existir, insere um a um e ignora os repetidos
+async function pontoInserirFeriados(linhas) {
+    const tudo = await sb.from("ponto_ocorrencias").insert(linhas)
+    if (!tudo.error) return linhas.length
+    if (tudo.error.code !== "23505") throw tudo.error
+    let novos = 0
+    for (const l of linhas) {
+        const r = await sb.from("ponto_ocorrencias").insert(l)
+        if (!r.error) novos++
+        else if (r.error.code !== "23505") throw r.error
+    }
+    return novos
+}
+
+$("ponto-feriados").addEventListener("click", () => { fecharOpcoesEmprego(); abrirModalFeriados() })
+$("feriados-ano").addEventListener("change", pontoRenderFeriados)
+$("feriados-fechar").addEventListener("click", fecharModalFeriados)
+$("modal-feriados").addEventListener("click", (e) => {
+    if (e.target === $("modal-feriados")) fecharModalFeriados()
+})
+
+$("feriados-salvar").addEventListener("click", async () => {
+    const msg = $("feriados-msg")
+    const botao = $("feriados-salvar")
+    const marcados = [...$("feriados-lista").querySelectorAll("input:checked:not(:disabled)")]
+    if (!marcados.length) { mostrarMsg(msg, "Marque pelo menos um feriado.", "erro"); return }
+    if (!pontoEmpregoId) return
+
+    const linhas = marcados.map(cb => ({
+        emprego_id: pontoEmpregoId, dia: cb.dataset.dia, tipo: "feriado", observacao: cb.dataset.nome
+    }))
+
+    botao.disabled = true
+    try {
+        const novos = await pontoInserirFeriados(linhas)
+        fecharModalFeriados()
+        await carregarPonto()
+        mostrarMsg($("ponto-msg"), novos + (novos === 1 ? " feriado adicionado." : " feriados adicionados."), "ok")
+    } catch (erro) {
+        mostrarMsg(msg, "Não foi possível adicionar os feriados.", "erro")
+    }
+    botao.disabled = false
 })

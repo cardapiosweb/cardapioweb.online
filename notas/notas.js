@@ -314,10 +314,15 @@ function criarCartaoLugar(l) {
     }))
 
     acoes.appendChild(criarBotao("Apagar", async () => {
-        if (!confirm("Apagar este lugar? Essa ação não pode ser desfeita.")) return
         const { error } = await sb.from("lugares").delete().eq("id", l.id)
         if (error) { mostrarMsg($("lugares-msg"), "Não foi possível apagar.", "erro"); return }
         await carregarLugares()
+        uiDesfazer("Lugar apagado", "lugares", {
+            nome: l.nome, endereco: l.endereco, link_maps: l.link_maps,
+            lat: l.lat, lng: l.lng, precisao_m: l.precisao_m,
+            etiqueta: l.etiqueta, observacao: l.observacao,
+            visitado_em: l.visitado_em, favorito: l.favorito
+        }, carregarLugares)
     }))
 
     card.appendChild(acoes)
@@ -907,10 +912,12 @@ function fecharModalNota() {
 }
 
 async function apagarNota(it) {
-    if (!confirm("Apagar esta nota? Essa ação não pode ser desfeita.")) return
+    const { data: antes } = await sb.from("notas")
+        .select("titulo, texto, fixada, cor, dia, hora").eq("id", it.item_id).single()
     const { error } = await sb.from("notas").delete().eq("id", it.item_id)
     if (error) { mostrarMsg($("dias-msg"), "Não foi possível apagar a nota.", "erro"); return }
     await carregarDias(true)
+    if (antes) uiDesfazer("Nota apagada", "notas", antes, () => carregarDias(true))
 }
 
 $("btn-nova-nota").addEventListener("click", () => abrirModalNota(null))
@@ -1191,10 +1198,12 @@ function fecharModalLanc() {
 }
 
 async function apagarLancamento(l) {
-    if (!confirm("Apagar “" + l.descricao + "”? Essa ação não pode ser desfeita.")) return
     const { error } = await sb.from("lancamentos").delete().eq("id", l.id)
     if (error) { mostrarMsg($("carteira-msg"), "Não foi possível apagar o lançamento.", "erro"); return }
     await carregarCarteira(true)
+    uiDesfazer("Lançamento apagado", "lancamentos",
+        { tipo: l.tipo, valor_centavos: l.valor_centavos, descricao: l.descricao, dia: l.dia },
+        () => carregarCarteira(true))
 }
 
 $("btn-entrada").addEventListener("click", () => abrirModalLanc("entrada", null))
@@ -1512,15 +1521,24 @@ $("editor-copiar").addEventListener("click", async () => {
 
 $("editor-apagar").addEventListener("click", async () => {
     if (!anotacao) return
-    if (!confirm("Apagar esta nota? Essa ação não pode ser desfeita.")) return
     clearTimeout(salvarTimer)
     precisaSalvar = false
     while (salvando) await esperar(50)
+    let copia = null
     if (anotacao.id) {
+        copia = {
+            titulo: $("editor-titulo").value.trim() || null,
+            texto: $("editor-texto").value,
+            fixada: anotacao.fixada,
+            cor: anotacao.cor,
+            dia: $("editor-dia").value || hojeISO(),
+            hora: $("editor-hora").value || null
+        }
         const { error } = await sb.from("notas").delete().eq("id", anotacao.id)
         if (error) { statusEditor("Não foi possível apagar", true); return }
     }
     await voltarParaLista()
+    if (copia && copia.texto.trim()) uiDesfazer("Nota apagada", "notas", copia, () => carregarAnotacoes(true))
 })
 
 $("btn-voltar-bloco").addEventListener("click", sairDoEditor)

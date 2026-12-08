@@ -13,7 +13,8 @@ function uiSeguro(nome, fn) {
 const UI_SVG_OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
 const UI_SVG_ERRO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>'
 
-function uiToast(texto, tipo) {
+function uiToast(texto, tipo, opcoes) {
+    opcoes = opcoes || {}
     let caixa = document.getElementById("toasts")
     if (!caixa) {
         caixa = document.createElement("div")
@@ -22,22 +23,56 @@ function uiToast(texto, tipo) {
         caixa.setAttribute("aria-live", "polite")
         document.body.appendChild(caixa)
     }
-    ;[...caixa.children].forEach(t => { if (t.dataset.txt === texto) t.remove() })
+    // não repete o mesmo aviso (avisos com botão nunca são trocados)
+    if (!opcoes.acao) {
+        ;[...caixa.children].forEach(t => { if (t.dataset.txt === texto && !t.dataset.acao) t.remove() })
+    }
 
     const t = document.createElement("div")
-    t.className = "toast" + (tipo === "erro" ? " erro" : "")
+    t.className = "toast" + (tipo === "erro" ? " erro" : "") + (opcoes.acao ? " com-acao" : "")
     t.dataset.txt = texto
+    if (opcoes.acao) t.dataset.acao = "1"
     t.innerHTML = tipo === "erro" ? UI_SVG_ERRO : UI_SVG_OK
+
     const s = document.createElement("span")
     s.textContent = texto
     t.appendChild(s)
+
+    const fechar = () => {
+        t.classList.add("sai-t")
+        setTimeout(() => t.remove(), 260)
+    }
+
+    if (opcoes.acao) {
+        const b = document.createElement("button")
+        b.type = "button"
+        b.textContent = opcoes.acao
+        b.addEventListener("click", () => {
+            fechar()
+            if (opcoes.aoClicar) opcoes.aoClicar()
+        })
+        t.appendChild(b)
+    }
+
     caixa.appendChild(t)
     while (caixa.children.length > 3) caixa.firstChild.remove()
 
-    setTimeout(() => {
-        t.classList.add("sai-t")
-        setTimeout(() => t.remove(), 260)
-    }, tipo === "erro" ? 4500 : 2600)
+    const duracao = opcoes.duracao !== undefined ? opcoes.duracao : (tipo === "erro" ? 4500 : 2600)
+    if (duracao > 0) setTimeout(fechar, duracao)
+}
+
+// Aviso "Apagado · Desfazer": refaz o registro apagado (ele volta com um id novo).
+function uiDesfazer(rotulo, tabela, linha, recarregar) {
+    uiToast(rotulo, "ok", {
+        acao: "Desfazer",
+        duracao: 7000,
+        aoClicar: async () => {
+            const { error } = await sb.from(tabela).insert(linha)
+            if (error) { uiToast("Não foi possível desfazer.", "erro"); return }
+            uiToast("Restaurado.", "ok")
+            if (recarregar) await recarregar()
+        }
+    })
 }
 
 // Avisos de sucesso e de erro viram toast. Os de dentro de janelas e da tela de
@@ -254,24 +289,16 @@ function uiBateu() {
     setTimeout(() => b.classList.remove("bateu"), 900)
 }
 
-// ---------- Itens apagados saem recolhendo ----------
-// Pega o confirm() do "Apagar": se a pessoa confirmar, o item recolhe enquanto
-// o app apaga e recarrega a lista. Se o apagar falhar, o item volta.
+/// ---------- Itens apagados saem recolhendo ----------
+// Recolhe o item assim que "Apagar" (ou ×) é tocado. Se o apagar falhar, o item volta.
 uiSeguro("saida", () => {
-    let ultimo = null
-    document.addEventListener("click", (e) => { ultimo = e.target }, true)
-
-    const original = window.confirm.bind(window)
-    window.confirm = function (msg) {
-        const ok = original(msg)
-        if (!ok || !ultimo || !ultimo.closest) return ok
-
-        const botao = ultimo.closest("button")
-        if (!botao || !/^(Apagar|×)/.test(botao.textContent.trim())) return ok
+    document.addEventListener("click", (e) => {
+        const botao = e.target.closest && e.target.closest("button")
+        if (!botao || !/^(Apagar|×)$/.test(botao.textContent.trim())) return
 
         const chip = botao.classList.contains("bat-x") ? botao.closest(".bat-chip") : null
-        const item = chip || botao.closest(".lanc-item, .lugar, .dia-item, .anot-card, .meta-item")
-        if (!item) return ok
+        const item = chip || botao.closest(".lanc-item, .lugar, .dia-item")
+        if (!item) return
 
         if (chip) {
             item.classList.add("item-sai-leve")
@@ -281,12 +308,11 @@ uiSeguro("saida", () => {
             item.classList.add("item-sai")
         }
         setTimeout(() => {
-            if (!item.isConnected) return
+            if (!item.isConnected) return // a lista foi recarregada: o item já saiu de vez
             item.classList.remove("item-sai", "item-sai-leve")
             item.style.height = ""
         }, 2500)
-        return ok
-    }
+    }, true)
 })
 
 // ---------- Janelas: arrastar a barrinha para baixo fecha ----------
@@ -328,4 +354,59 @@ uiSeguro("janelas", () => {
         box.addEventListener("touchend", soltar)
         box.addEventListener("touchcancel", soltar)
     })
+})
+
+// ---------- Aviso de nova versão ----------
+uiSeguro("versao", () => {
+    if (!("serviceWorker" in navigator)) return
+    const tinhaControle = !!navigator.serviceWorker.controller
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!tinhaControle) return // primeira instalação: não há o que atualizar
+        uiToast("Nova versão do app disponível", "ok", {
+            acao: "Atualizar",
+            duracao: 30000,
+            aoClicar: () => location.reload()
+        })
+    })
+    // ao voltar para o app, procura uma versão nova
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) return
+        navigator.serviceWorker.getRegistration().then(r => { if (r) r.update() }).catch(() => {})
+    })
+})
+
+// ---------- Atalhos do app (segurar o ícone no celular) ----------
+function uiExecutarAcao(acao) {
+    if (acao === "ponto") {
+        mostrarAbaApp("ponto")
+    } else if (acao === "nota") {
+        mostrarAbaApp("bloco")
+        abrirEditor(null)
+    } else if (acao === "lancamento") {
+        mostrarAbaApp("carteira")
+        abrirModalLanc("saida", null)
+    }
+}
+
+uiSeguro("atalhos", () => {
+    const acao = new URLSearchParams(location.search).get("acao")
+    if (!acao) return
+    history.replaceState(null, "", location.pathname) // tira o ?acao= do endereço
+
+    // se o app já abriu, executa direto; senão espera o login terminar
+    if (document.getElementById("tela-app").classList.contains("ativa")) {
+        setTimeout(() => uiExecutarAcao(acao), 400)
+        return
+    }
+    let pendente = acao
+    const abrir = window.abrirApp
+    window.abrirApp = function () {
+        const r = abrir.apply(this, arguments)
+        if (pendente) {
+            const a = pendente
+            pendente = null
+            setTimeout(() => uiExecutarAcao(a), 400)
+        }
+        return r
+    }
 })

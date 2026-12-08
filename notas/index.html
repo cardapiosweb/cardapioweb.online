@@ -669,6 +669,11 @@
 
                 <!-- Aba Ciclo -->
                 <div data-ponto-sec="ciclo" style="display:none;">
+                    <div class="mes-nav" style="margin-top:0;">
+                        <button type="button" id="ponto-ciclo-ant" aria-label="Ciclo anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+                        <strong id="ponto-ciclo-titulo"></strong>
+                        <button type="button" id="ponto-ciclo-prox" aria-label="Próximo ciclo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+                    </div>
                     <div class="saldo-box">
                         <p class="saldo-rotulo" id="ponto-ciclo-rotulo"></p>
                         <div class="saldo-linha">
@@ -1100,6 +1105,7 @@
             <h2 id="emprego-opcoes-titulo">Emprego</h2>
             <button type="button" class="btn btn-sec" id="ponto-config-salario" style="margin-bottom:8px;">Informar salário</button>
             <button type="button" class="btn btn-sec" id="ponto-editar-jornada" style="margin-bottom:8px;">Editar jornada</button>
+            <button type="button" class="btn btn-sec" id="ponto-feriados" style="margin-bottom:8px;">Feriados do ano</button>
             <button type="button" class="btn btn-sec" id="ponto-apagar-emprego" style="color:var(--erro);margin-bottom:14px;">Apagar emprego</button>
             <div class="modal-acoes">
                 <button type="button" class="btn btn-sec" id="emprego-opcoes-fechar">Fechar</button>
@@ -1128,6 +1134,22 @@
                     <button type="submit" class="btn" id="lote-salvar">Salvar</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Modal: feriados -->
+    <div class="modal" id="modal-feriados" style="display:none;">
+        <div class="modal-box">
+            <h2>Feriados nacionais</h2>
+            <p class="sub">Marque os que a sua empresa dá como folga. Cada um vira uma ocorrência “Feriado” e zera o previsto daquele dia.</p>
+            <label for="feriados-ano">Ano</label>
+            <select id="feriados-ano"></select>
+            <div id="feriados-lista"></div>
+            <p class="msg" id="feriados-msg" role="status"></p>
+            <div class="modal-acoes">
+                <button type="button" class="btn btn-sec" id="feriados-fechar">Fechar</button>
+                <button type="button" class="btn" id="feriados-salvar">Adicionar marcados</button>
+            </div>
         </div>
     </div>
 
