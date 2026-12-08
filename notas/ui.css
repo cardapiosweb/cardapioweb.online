@@ -77,3 +77,33 @@ label{font-weight:600;}
 .feriado-item{align-items:flex-start;margin-bottom:10px;font-size:14px;}
 .feriado-item input{flex:none;margin-top:2px;}
 .feriado-item input:disabled + span{opacity:.55;}
+/* ---------- Lembretes ---------- */
+#painel-bloco.modo-lem > :not(.lem-keep){display:none !important;}
+#lem-painel{display:none;}
+#painel-bloco.modo-lem #lem-painel{display:block;}
+.lem-abas{margin:0 0 12px;}
+
+.cal-grade button.c-lem::after,.cal-grade button.c-atr::after,.cal-grade button.c-feito::after{content:"";position:absolute;bottom:5px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;}
+.cal-grade button.c-lem::after{background:var(--acento);}
+.cal-grade button.c-atr::after{background:var(--erro);}
+.cal-grade button.c-feito::after{background:var(--suave);}
+.cal-grade button.sel.c-lem::after,.cal-grade button.sel.c-atr::after,.cal-grade button.sel.c-feito::after{background:var(--acento-texto);}
+
+.lem-grupo{margin:16px 0 8px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--suave);}
+.lem-grupo.atrasado{color:var(--erro);}
+.lem-item{padding:12px;margin-bottom:8px;border:1px solid var(--linha);border-radius:var(--r-md);background:var(--card);}
+.lem-topo{display:flex;align-items:flex-start;gap:12px;}
+.lem-check{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:2px solid var(--acento);border-radius:50%;background:transparent;color:var(--acento-texto);cursor:pointer;transition:background .2s,transform .12s var(--ease);}
+.lem-check:active{transform:scale(.9);}
+.lem-check svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0;}
+.lem-item.feito .lem-check{background:var(--acento);}
+.lem-item.feito .lem-check svg{opacity:1;}
+.lem-item.feito .lem-titulo{text-decoration:line-through;opacity:.6;}
+.lem-texto{flex:1;min-width:0;}
+.lem-titulo{display:block;font-size:16px;font-weight:700;overflow-wrap:anywhere;}
+.lem-meta{display:block;margin-top:2px;font-size:13px;color:var(--suave);}
+.lem-meta.atrasado{color:var(--erro);font-weight:600;}
+.lem-obs{margin:6px 0 0;font-size:14px;overflow-wrap:anywhere;}
+.lem-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+
+.lem-badge{position:absolute;top:2px;left:calc(50% + 8px);z-index:2;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--erro);color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;}

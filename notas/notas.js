@@ -128,6 +128,7 @@ $("btn-sair").addEventListener("click", async () => {
     limparDias()
     limparCarteira()
     limparPonto()
+    if (typeof limparLembretes === "function") limparLembretes()
 })
 
 // ---------- App ----------
